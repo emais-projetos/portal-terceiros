@@ -12,9 +12,9 @@ import { NOMES_TIPO, NOMES_VEZ, abrirAjuda, lerNotificacoes, type Notificacao, t
 import { PedirMotivo, RegistrarContrato, type PedidoContrato } from './suprimentos/Dialogos';
 import { Conversas } from './admin/Atendimento';
 import { Liberacao } from './admin/Liberacao';
-import { DetalheCobranca, EditarAssinatura, agrupar, type GrupoCobranca } from './admin/Cobrancas';
-import { copiarTexto } from '../lib/admin';
-import { esquecerContagem, guardarAssinatura, guardarDestinatariosObra, montarFila, registrarCobrancas, type Assinatura, type Cobranca } from '../lib/cobrancas';
+import { EditarAssinatura } from './admin/Cobrancas';
+import { lerEnvioAutomatico } from '../lib/admin';
+import { guardarAssinatura, lerAssinatura, lerHistoricoCobrancas, type Assinatura, type CobrancaEnviada } from '../lib/cobrancas';
 
 // Notificações: o que espera alguém (liberações, pedidos de obra, Ajuda), para todos os perfis.
 // Primeiro o que é com quem está logado; o resto fica em "Acompanhar".
@@ -24,6 +24,7 @@ const VISOES = [
   ['acompanhar', 'Acompanhar'],
   ['todas', 'Todas'],
   ['conversas', 'Conversas da Ajuda'],
+  ['cobrancas', 'Cobranças enviadas'],
 ] as const;
 type Visao = (typeof VISOES)[number][0];
 
@@ -33,7 +34,6 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   registrar_contrato: 'notif-contrato',
   liberar_portal: 'notif-portal',
   aviso_liberacao: 'notif-portal',
-  cobranca: 'notif-cobranca',
   pedido_obra: 'notif-pedido',
   ajuda: 'notif-ajuda',
 };
@@ -53,7 +53,7 @@ export function Notificacoes() {
   const perfil = usuario?.perfil;
   const [params, setParams] = useSearchParams();
   // O administrativo responde a Ajuda aqui mesmo (Conversas da Ajuda); os outros perfis usam o botão Ajuda.
-  const visoes = VISOES.filter(([v]) => v !== 'conversas' || perfil === 'admin');
+  const visoes = VISOES.filter(([v]) => (v !== 'conversas' && v !== 'cobrancas') || perfil === 'admin');
   const visao = (visoes.some(([v]) => v === params.get('ver')) ? params.get('ver') : 'comigo') as Visao;
   const tipo = params.get('tipo') ?? '';
   const [lista, setLista] = useState<Notificacao[] | null>(null);
@@ -64,29 +64,9 @@ export function Notificacoes() {
   const [recusar, setRecusar] = useState<Notificacao | null>(null);
   const [contrato, setContrato] = useState<PedidoContrato | null>(null);
   const [avisar, setAvisar] = useState<Notificacao | null>(null);
-  // Cobranças do dia (só o administrativo): calculadas no navegador, como na antiga tela de Cobranças.
-  const [grupos, setGrupos] = useState<Map<string, GrupoCobranca>>(new Map());
-  const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
-  const [cobrar, setCobrar] = useState<string | null>(null);
-
   const carregar = useCallback(async () => {
     try {
-      const [n, fila] = await Promise.all([
-        lerNotificacoes(),
-        perfil === 'admin' ? montarFila(usuario?.nome ?? '').catch(() => null) : Promise.resolve(null),
-      ]);
-      const gs = fila ? agrupar(fila.cobrancas) : [];
-      setGrupos(new Map(gs.map((g) => [`cob-${g.id}`, g])));
-      if (fila) setAssinatura(fila.assinatura);
-      const hoje = new Date().toISOString();
-      const cobrancas: Notificacao[] = gs.map((g) => ({
-        chave: `cob-${g.id}`, tipo: 'cobranca', vez: 'admin', comigo: true, urgente: g.urgente, ref: null, extra: null, desde: hoje,
-        titulo: g.tipo === 'obra' ? 'Aviso de retenção para a engenharia da obra' : `Cobrar: ${g.frentes.map((f) => f.nome.toLowerCase()).join(', ')}`,
-        detalhe: g.cobrancas.map((c) => c.resumo).join(' · '),
-        empresa_id: g.tipo === 'fornecedor' ? g.cobrancas[0]?.registros[0]?.empresa_id ?? null : null,
-        empresa: g.tipo === 'fornecedor' ? g.titulo : null, obra: g.tipo === 'obra' ? g.titulo : null,
-      }));
-      setLista([...n, ...cobrancas]);
+      setLista(await lerNotificacoes());
       window.dispatchEvent(new Event('notificacoes-mudaram'));
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
@@ -163,8 +143,6 @@ export function Notificacoes() {
         );
       case 'aviso_liberacao':
         return <button type="button" className="botao botao-pequeno" onClick={() => setAvisar(n)}>Avisar</button>;
-      case 'cobranca':
-        return <button type="button" className="botao botao-pequeno" onClick={() => setCobrar(n.chave)}>Ver e-mails</button>;
       case 'homologacao':
         return <Link className="botao botao-pequeno" to={`/homologacao?empresa=${n.empresa_id}&ficha=homologacao`}>Analisar</Link>;
       case 'ajuda':
@@ -192,11 +170,11 @@ export function Notificacoes() {
               {visoes.map(([v, nome]) => (
                 <button key={v} type="button" className="chip" aria-pressed={visao === v} onClick={() => mudar('ver', v === 'comigo' ? '' : v)}>
                   {nome}
-                  {v !== 'conversas' && <span className="chip-numero">{v === 'comigo' ? comigo.length : v === 'acompanhar' ? acompanhar.length : lista.length}</span>}
+                  {v !== 'conversas' && v !== 'cobrancas' && <span className="chip-numero">{v === 'comigo' ? comigo.length : v === 'acompanhar' ? acompanhar.length : lista.length}</span>}
                 </button>
               ))}
             </div>
-            {tipos.length > 1 && visao !== 'conversas' && (
+            {tipos.length > 1 && visao !== 'conversas' && visao !== 'cobrancas' && (
               <label className="campo campo-filtro">
                 <span>Tipo</span>
                 <select value={tipo} className={tipo ? 'filtro-ativo' : undefined} onChange={(e) => mudar('tipo', e.target.value)}>
@@ -209,6 +187,8 @@ export function Notificacoes() {
 
           {visao === 'conversas' ? (
             <Conversas />
+          ) : visao === 'cobrancas' ? (
+            <HistoricoCobrancas aoErro={setErro} aoOk={setOk} />
           ) : mostradas.length === 0 ? (
             <p className="vazio">
               {visao === 'comigo' ? 'Nada esperando por você agora.' : 'Nada por aqui.'}
@@ -261,22 +241,6 @@ export function Notificacoes() {
           </>
         )}
       </Dialogo>
-      <JanelaCobranca
-        grupo={cobrar ? grupos.get(cobrar) ?? null : null}
-        assinatura={assinatura}
-        aoFechar={() => setCobrar(null)}
-        aoErro={setErro}
-        aoFeito={async (msg) => {
-          setOk(msg);
-          esquecerContagem();
-          await carregar();
-        }}
-        aoAssinatura={async (a) => {
-          await guardarAssinatura(a);
-          setAssinatura(a);
-          setOk('Assinatura atualizada.');
-        }}
-      />
       <PedirMotivo
         aberto={!!recusar}
         titulo={recusar ? `Recusar: ${recusar.obra ?? ''}` : ''}
@@ -384,72 +348,111 @@ function ValidarSst({ n, aoFechar, aoAprovar, aoDevolver }: {
   );
 }
 
-// E-mails de cobrança de um fornecedor (ou o aviso de retenção de uma obra): conferir, abrir no Outlook ou dispensar.
-function JanelaCobranca({ grupo, assinatura, aoFechar, aoErro, aoFeito, aoAssinatura }: {
-  grupo: GrupoCobranca | null;
-  assinatura: Assinatura | null;
-  aoFechar: () => void;
-  aoErro: (m: string) => void;
-  aoFeito: (msg: string) => Promise<void>;
-  aoAssinatura: (a: Assinatura) => Promise<void>;
-}) {
-  const [destino, setDestino] = useState('');
-  const [feitas, setFeitas] = useState<Set<string>>(new Set());
+
+const NOMES_COBRANCA: Record<string, string> = {
+  lembrete_medicao: 'Medição: lembrete do prazo',
+  notificacao_medicao: 'Medição: notificação de atraso',
+  cobranca_medicao: 'Medição: pagamento retido',
+  retencao_obra: 'Aviso de retenção à obra',
+  vencimento_documento: 'Documentos vencendo',
+  integracao_documentos: 'Integração parada',
+};
+
+// Cobranças enviadas: só histórico. Quem manda é o envio automático (n8n), no calendário de Acessos > Regras.
+function HistoricoCobrancas({ aoErro, aoOk }: { aoErro: (m: string) => void; aoOk: (m: string) => void }) {
+  const [lista, setLista] = useState<CobrancaEnviada[] | null>(null);
+  const [cfg, setCfg] = useState<{ testePara: string; pausado: boolean } | null>(null);
+  const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
+  const [busca, setBusca] = useState('');
+  const [so, setSo] = useState<'todas' | 'erro'>('todas');
   useEffect(() => {
-    setDestino(grupo?.cobrancas[0]?.para ?? '');
-    setFeitas(new Set());
-  }, [grupo]);
-  if (!grupo) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
-  const restantes = { ...grupo, cobrancas: grupo.cobrancas.filter((c) => !feitas.has(c.chave)) };
-
-  async function registrar(lista: Cobranca[], situacao: 'aberta_no_outlook' | 'dispensada') {
-    try {
-      for (const c of lista) if (c.obraId && situacao === 'aberta_no_outlook') await guardarDestinatariosObra(c.obraId, destino);
-      await registrarCobrancas(lista, situacao, new Map(lista.map((c) => [c.chave, destino])));
-      const n = new Set([...feitas, ...lista.map((c) => c.chave)]);
-      setFeitas(n);
-      const msg = situacao === 'dispensada' ? (lista.length === 1 ? 'Cobrança dispensada.' : `${lista.length} cobranças dispensadas.`) : `E-mail para ${grupo!.titulo} aberto no Outlook. Confira e clique em enviar.`;
-      if (grupo!.cobrancas.every((c) => n.has(c.chave))) {
-        aoFechar();
-        await aoFeito(msg);
-      }
-    } catch (e) {
-      aoErro(mensagemDeErro(e as Error));
-    }
-  }
-
+    lerHistoricoCobrancas(90).then(setLista).catch((e) => { aoErro(mensagemDeErro(e)); setLista([]); });
+    lerEnvioAutomatico().then(setCfg).catch(() => setCfg(null));
+    lerAssinatura().then(setAssinatura).catch(() => undefined);
+  }, [aoErro]);
+  if (!lista) return <Carregando />;
+  const termo = busca.trim().toLowerCase();
+  const erros = lista.filter((c) => c.situacao === 'erro').length;
+  const vistas = lista.filter((c) => (so === 'todas' || c.situacao === 'erro') && (!termo || `${c.titulo} ${c.para ?? ''}`.toLowerCase().includes(termo)));
   return (
-    <Dialogo
-      aberto
-      titulo={grupo.tipo === 'obra' ? `Aviso de retenção: ${grupo.titulo}` : `Cobrar ${grupo.titulo}`}
-      largura="larga"
-      aoFechar={() => {
-        aoFechar();
-        if (feitas.size) aoFeito(`${feitas.size === 1 ? 'Um e-mail tratado' : `${feitas.size} e-mails tratados`}. Os outros continuam nas Notificações.`).catch(() => undefined);
-      }}
-    >
-      <div className="linha-farol-detalhe janela-cobranca">
-        {restantes.cobrancas.length > 0 && (
-          <DetalheCobranca
-            grupo={restantes}
-            destino={destino}
-            aoMudarPara={setDestino}
-            aoAbrir={(c) => registrar([c], 'aberta_no_outlook')}
-            aoDispensar={(l) => registrar(l, 'dispensada')}
-            aoCopiar={(c) => copiarTexto(c.corpo).catch(() => aoErro('O navegador não deixou copiar. Abra "Ver o texto", selecione e copie.'))}
-          />
-        )}
-        <div className="calendario-cobrancas">
-          {assinatura && <EditarAssinatura atual={assinatura} aoSalvar={(a) => aoAssinatura(a).catch((e) => aoErro(mensagemDeErro(e)))} />}
-          <details className="ajuda">
-            <summary>O botão não abre o Outlook do computador?</summary>
-            <p>
-              O botão abre o programa de e-mail padrão do Windows. Para ser o Outlook: Configurações &gt; Aplicativos &gt; Aplicativos padrão &gt; Outlook, e em MAILTO escolha
-              Outlook. Se abrir o Gmail no navegador, remova o Gmail em chrome://settings/handlers (no Edge, edge://settings/content/handlers).
-            </p>
-          </details>
+    <div className="ficha-coluna">
+      {cfg?.pausado && (
+        <p className="aviso aviso-alerta">O envio automático está pausado: nenhuma cobrança está saindo. Ele é ligado em Acessos &gt; Regras.</p>
+      )}
+      {cfg && !cfg.pausado && cfg.testePara && (
+        <p className="aviso aviso-info">Modo de teste: as cobranças vão só para {cfg.testePara}, não para os fornecedores.</p>
+      )}
+      <div className="filtros filtros-linha">
+        <label className="campo campo-busca">
+          <span>Buscar</span>
+          <input type="search" value={busca} placeholder="Fornecedor, obra ou e-mail" onChange={(e) => setBusca(e.target.value)} />
+        </label>
+        <div className="chips" role="group" aria-label="Mostrar">
+          <button type="button" className="chip" aria-pressed={so === 'todas'} onClick={() => setSo('todas')}>Últimos 90 dias <span className="chip-numero">{lista.length}</span></button>
+          <button type="button" className="chip" aria-pressed={so === 'erro'} onClick={() => setSo('erro')}>Não saíram <span className="chip-numero">{erros}</span></button>
         </div>
       </div>
-    </Dialogo>
+      {vistas.length === 0 ? (
+        <p className="vazio">{lista.length ? 'Nada neste filtro.' : 'Nenhuma cobrança enviada nos últimos 90 dias.'}</p>
+      ) : (
+        <div className="tabela-rolagem">
+          <table className="tabela tabela-lista tabela-densa tabela-medicao">
+            <thead>
+              <tr>
+                <th scope="col">Para quem</th>
+                <th scope="col">Cobrança</th>
+                <th scope="col">Quando</th>
+                <th scope="col">Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vistas.map((c) => (
+                <tr key={c.id}>
+                  <th scope="row">
+                    {c.titulo || '-'}
+                    <small className="sub">{c.para || 'sem e-mail'}</small>
+                  </th>
+                  <td className="num quebra" data-rotulo="Cobrança">
+                    {NOMES_COBRANCA[c.tipo] ?? c.tipo}
+                    {c.corpo && (
+                      <details className="cobranca-ver">
+                        <summary>Ver o e-mail</summary>
+                        {c.assunto && <p><strong>{c.assunto}</strong></p>}
+                        <pre className="cobranca-texto">{c.corpo}</pre>
+                      </details>
+                    )}
+                  </td>
+                  <td className="num" data-rotulo="Quando">{data(c.em)}</td>
+                  <td className="num" data-rotulo="Situação">
+                    {c.situacao === 'erro' ? (
+                      <span className="selo selo-mini selo-doc-vencido" title={c.erro ?? undefined}>Não saiu{c.erro ? `: ${c.erro.slice(0, 40)}` : ''}</span>
+                    ) : c.canal === 'outlook' ? (
+                      <span className="selo selo-mini selo-encerrado">Aberta no Outlook</span>
+                    ) : c.teste ? (
+                      <span className="selo selo-mini selo-em_analise">Enviada em teste</span>
+                    ) : (
+                      <span className="selo selo-mini selo-liberado">Enviada</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {assinatura && (
+        <EditarAssinatura
+          atual={assinatura}
+          aoSalvar={(a) =>
+            guardarAssinatura(a)
+              .then(() => {
+                setAssinatura(a);
+                aoOk('Assinatura atualizada.');
+              })
+              .catch((e) => aoErro(mensagemDeErro(e)))
+          }
+        />
+      )}
+    </div>
   );
 }

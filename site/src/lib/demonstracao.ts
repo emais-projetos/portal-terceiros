@@ -450,6 +450,13 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
   fornecedores_cadastro: (_m, a) => (a.p_empresa ? fornecedoresCadastro.filter((f) => f.empresa_id === a.p_empresa) : fornecedoresCadastro),
   historico_fornecedor: (_m, a) => historicoDe(a.p_empresa),
   minhas_notificacoes: (m) => notificacoesDe(m),
+  historico_cobrancas: () => [
+    { id: 'a1', em: quando(0), tipo: 'vencimento_documento', titulo: 'ELÉTRICA EXEMPLO LTDA', para: 'contato@eletrica.exemplo', assunto: 'Documentos vencendo', corpo: 'Olá,\n\n2 documentos vencem em 30 dias. Envie os novos pelo portal.', situacao: 'enviada', erro: null, teste: false, canal: 'automatico' },
+    { id: 'a2', em: quando(-1), tipo: 'cobranca_medicao', titulo: 'TERRAPLENAGEM AMOSTRA LTDA', para: 'contato@terraplenagem.exemplo', assunto: 'Medição de outubro: pagamento retido', corpo: 'Olá,\n\nA medição de outubro não foi aprovada no prazo e o pagamento está retido.', situacao: 'enviada', erro: null, teste: false, canal: 'automatico' },
+    { id: 'a3', em: quando(-1), tipo: 'retencao_obra', titulo: 'LOTEAMENTO DEMONSTRAÇÃO', para: 'engenharia.obra@emais.exemplo', assunto: 'Aviso de retenção', corpo: 'Fornecedor com pagamento retido em outubro.', situacao: 'enviada', erro: null, teste: false, canal: 'automatico' },
+    { id: 'a4', em: quando(-3), tipo: 'integracao_documentos', titulo: 'PINTURAS MODELO LTDA', para: null, assunto: 'Colaboradores sem liberação', corpo: 'Há colaborador parado há 4 dias úteis.', situacao: 'erro', erro: 'empresa sem e-mail cadastrado', teste: false, canal: 'automatico' },
+    { id: 'm1', em: quando(-6), tipo: 'lembrete_medicao', titulo: 'ELÉTRICA EXEMPLO LTDA', para: 'contato@eletrica.exemplo', assunto: 'Lembrete: medição de outubro', corpo: 'O prazo da medição é dia 25.', situacao: 'aberta_no_outlook', erro: null, teste: false, canal: 'outlook' },
+  ],
   fornecedores_a_regularizar: () => [
     { empresa_id: E3, razao_social: 'TERRAPLENAGEM AMOSTRA LTDA', cnpj: '33333333000173', homologacao: 'anterior', sem_bp: true, obras_sem_contrato: ['LOTEAMENTO DEMONSTRAÇÃO'], contratos_vencendo: [], certidoes: [] },
   ],

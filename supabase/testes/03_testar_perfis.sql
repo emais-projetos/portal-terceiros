@@ -226,6 +226,22 @@ select teste.entrar(:F1);
 select teste.igual('Notificações: fornecedor só vê o próprio pedido', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'pedido_obra'$q$, 1);
 select teste.sair();
 select teste.igual('Notificações: sem login, nada', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x$q$, 0);
+-- Histórico das cobranças: só o administrativo.
+select teste.entrar(:A);
+select teste.igual('Cobranças: administrativo vê o histórico', $q$select 1 from jsonb_array_elements(historico_cobrancas(30)) x where x->>'canal' = 'automatico'$q$, 1);
+select teste.entrar(:F1);
+select teste.igual('Cobranças: fornecedor não vê o histórico', $q$select 1 from jsonb_array_elements(historico_cobrancas(30)) x$q$, 0);
+select teste.entrar(:T1);
+select teste.igual('Cobranças: TST não vê o histórico', $q$select 1 from jsonb_array_elements(historico_cobrancas(30)) x$q$, 0);
+-- Aviso de liberação: liberado pelo TST sem aviso vira notificação do administrativo (dentro de uma transação desfeita).
+select teste.sair();
+begin;
+update alocacoes set status = 'liberado', validado_tst_em = now() where id in (:AL1, :AL2);
+select teste.entrar(:A);
+select teste.igual('Notificações: liberado sem aviso é com o administrativo', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao' and x->>'comigo' = 'true' and (x->'extra'->>'colaboradores')::int >= 1$q$, 1);
+select teste.igual('Notificações: liberado já avisado não aparece', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao'$q$, 1);
+select teste.sair();
+rollback;
 
 -- Ids gerados, para usar nos testes.
 -- Segurança da obra: alojamento e máquina em cada obra; vistoria concluída com item "não" notificada ao fornecedor.

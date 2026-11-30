@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useSessao, nomesPerfil, type Perfil } from '../lib/sessao';
 import { contarAguardandoTst, contarEmAnalise } from '../lib/admin';
 import { contarNotificacoes } from '../lib/notificacoes';
-import { contarCobrancas } from '../lib/cobrancas';
 import { contarAtendimento } from '../lib/ajuda';
 import { lerRegras } from '../lib/regras';
 import { contarNcsAbertas, contarNcsParaAvaliar } from '../lib/seguranca';
@@ -144,9 +143,9 @@ type ExtrasMenu = {
 // Notificações vem primeiro no menu de todos os perfis (menos o fornecedor que ainda está só na homologação).
 function gruposDoMenu(...args: Parameters<typeof gruposPorPerfil>): Grupo[] {
   const grupos = gruposPorPerfil(...args);
-  const [perfil, , cobrancas, , , , extras = {}] = args;
+  const [perfil, , , , , , extras = {}] = args;
   if (!grupos.length || (perfil === 'fornecedor' && extras.homologacao === 'fechado')) return grupos;
-  const sino: Item = { to: '/notificacoes', rotulo: 'Notificações', icone: 'sino', contador: (extras.notificacoes ?? 0) + (perfil === 'admin' ? cobrancas ?? 0 : 0) || null };
+  const sino: Item = { to: '/notificacoes', rotulo: 'Notificações', icone: 'sino', contador: extras.notificacoes || null };
   return [{ ...grupos[0], itens: [sino, ...grupos[0].itens] }, ...grupos.slice(1)];
 }
 
@@ -314,7 +313,6 @@ export function Topo() {
   const ehAdmin = usuario?.perfil === 'admin';
   const ehTst = usuario?.perfil === 'tst';
   const { search, pathname } = useLocation();
-  const [cobrancas, setCobrancas] = useState<number | null>(null);
   const [naFila, setNaFila] = useState<number | null>(null);
   const [atendimento, setAtendimento] = useState<number | null>(null);
   const [ncs, setNcs] = useState<number | null>(null);
@@ -374,10 +372,9 @@ export function Topo() {
     if (usuario) lerRegras().catch(() => undefined);
   }, [usuario]);
 
-  // E-mails de cobrança prontos no dia (calculado no máximo a cada 5 minutos).
+  // Exportação do mês pendente (administrativo).
   useEffect(() => {
     if (!ehAdmin || !usuario) return;
-    contarCobrancas(usuario.nome).then(setCobrancas).catch(() => setCobrancas(null));
     exportacaoPendente().then(setExportar).catch(() => setExportar(null));
     const aoExportar = () => exportacaoPendente().then(setExportar).catch(() => undefined);
     window.addEventListener('exportacao-feita', aoExportar);
@@ -404,7 +401,7 @@ export function Topo() {
     }
   }
 
-  const grupos = gruposDoMenu(usuario?.perfil, naFila, cobrancas, atendimento, ncs, exportar, { homologacao, sup, master, exige, notificacoes });
+  const grupos = gruposDoMenu(usuario?.perfil, naFila, null, atendimento, ncs, exportar, { homologacao, sup, master, exige, notificacoes });
   const estaAtivo = (i: Item) => (i.ativo ? i.ativo(pathname, search) : undefined);
 
   return (
@@ -417,7 +414,7 @@ export function Topo() {
           <img src={`${import.meta.env.BASE_URL}logo-emais-branco.png`} alt="Emais" />
           Portal de Terceiros
         </span>
-        {ehAdmin && !!cobrancas && <span className="contador">{cobrancas}</span>}
+        {!!notificacoes && <span className="contador">{notificacoes}</span>}
       </div>
       {aberto && <div className="menu-fundo" aria-hidden="true" onClick={() => setAberto(false)} />}
 

@@ -805,3 +805,24 @@ export function titulosGrupo(r: Regras): Record<TipoCobranca, { titulo: string; 
     },
   };
 }
+
+// Histórico das cobranças (Notificações > Cobranças enviadas): o que o envio automático mandou e o que foi aberto no Outlook.
+export type CobrancaEnviada = {
+  id: string;
+  em: string;
+  tipo: string;
+  titulo: string;
+  para: string | null;
+  assunto: string | null;
+  corpo: string | null;
+  situacao: string;
+  erro: string | null;
+  teste: boolean;
+  canal: 'automatico' | 'outlook';
+};
+
+export async function lerHistoricoCobrancas(dias = 90): Promise<CobrancaEnviada[]> {
+  const { data, error } = await supabase.rpc('historico_cobrancas', { p_dias: dias });
+  if (error) throw error;
+  return (data ?? []) as CobrancaEnviada[];
+}
