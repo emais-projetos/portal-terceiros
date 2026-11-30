@@ -151,7 +151,7 @@ export function Colaboradores() {
       {!alocacoes && !erro && <Carregando />}
       {alocacoes && (
         <div className="tabela-rolagem">
-          <table className="tabela tabela-lista tabela-densa">
+          <table className="tabela tabela-lista tabela-densa tabela-colab">
             <thead>
               <tr>
                 <th scope="col">Colaborador</th>

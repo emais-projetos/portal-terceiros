@@ -3405,7 +3405,7 @@ button.celula:hover {
 
 /* Densidade das telas de mesa (Análise, Colaboradores, Medição) */
 .tabela-densa td.quebra { white-space: normal; min-width: 140px; max-width: 220px; }
-.tabela-densa .selos-linha { flex-wrap: nowrap; }
+.tabela-colab .selos-linha, .tabela-medicao .selos-linha { flex-wrap: nowrap; }
 .link-nome { text-decoration: none; font-weight: 600; text-align: left; }
 .linha-clicavel:hover .link-nome { text-decoration: underline; }
 .chips-compactos { gap: 6px; }
@@ -3415,7 +3415,7 @@ button.celula:hover {
 .tabela-analise .arquivo .link-botao { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .tabela-analise td.acoes { white-space: nowrap; }
 @media (max-width: 760px) {
-  .tabela-densa .selos-linha { flex-wrap: wrap; }
+  .tabela-colab .selos-linha, .tabela-medicao .selos-linha { flex-wrap: wrap; }
   .tabela-densa td.quebra { max-width: none; }
   .tabela-analise .arquivo .link-botao { max-width: 100%; }
 }
