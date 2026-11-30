@@ -3431,3 +3431,16 @@ button.celula:hover {
 .janela-cobranca { padding: 0; border: 0; background: none; }
 .janela-cobranca .calendario-cobrancas { margin-top: 14px; }
 @media (max-width: 760px) { .aviso-janela-corpo { grid-template-columns: 1fr; } }
+
+/* E-mail de cobrança aberto (Notificações > Cobranças enviadas) */
+.email-cobranca { max-width: 860px; }
+.email-cartao { gap: 14px; padding: 22px 26px; }
+.email-assunto { margin: 0; font-size: 1.25rem; line-height: 1.35; }
+.email-dados { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr); padding-bottom: 14px; border-bottom: 1px solid var(--linha); }
+.email-corpo { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-texto); line-height: 1.6; color: var(--tinta); }
+.link-email { display: block; margin-top: 2px; font-size: var(--fs-apoio); }
+@media (max-width: 760px) {
+  .email-cartao { padding: 16px; }
+  .email-dados { grid-template-columns: 1fr; }
+}
+

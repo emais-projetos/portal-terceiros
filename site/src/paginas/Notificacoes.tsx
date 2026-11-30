@@ -165,6 +165,7 @@ export function Notificacoes() {
         <Carregando />
       ) : (
         <>
+          {!params.get('email') && (
           <div className="filtros filtros-linha">
             <div className="chips" role="group" aria-label="Ver">
               {visoes.map(([v, nome]) => (
@@ -184,6 +185,7 @@ export function Notificacoes() {
               </label>
             )}
           </div>
+          )}
 
           {visao === 'conversas' ? (
             <Conversas />
@@ -365,12 +367,24 @@ function HistoricoCobrancas({ aoErro, aoOk }: { aoErro: (m: string) => void; aoO
   const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
   const [busca, setBusca] = useState('');
   const [so, setSo] = useState<'todas' | 'erro'>('todas');
+  // "Ver o e-mail" abre o e-mail numa tela própria (?email=), com Voltar para a lista.
+  const [params, setParams] = useSearchParams();
+  const emailId = params.get('email');
+  const abrirEmail = (id: string | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set('email', id);
+    else p.delete('email');
+    setParams(p);
+    window.scrollTo({ top: 0 });
+  };
   useEffect(() => {
     lerHistoricoCobrancas(90).then(setLista).catch((e) => { aoErro(mensagemDeErro(e)); setLista([]); });
     lerEnvioAutomatico().then(setCfg).catch(() => setCfg(null));
     lerAssinatura().then(setAssinatura).catch(() => undefined);
   }, [aoErro]);
   if (!lista) return <Carregando />;
+  const aberto = emailId ? lista.find((c) => c.id === emailId) ?? null : null;
+  if (emailId) return <EmailCobranca c={aberto} aoVoltar={() => abrirEmail(null)} />;
   const termo = busca.trim().toLowerCase();
   const erros = lista.filter((c) => c.situacao === 'erro').length;
   const vistas = lista.filter((c) => (so === 'todas' || c.situacao === 'erro') && (!termo || `${c.titulo} ${c.para ?? ''}`.toLowerCase().includes(termo)));
@@ -415,24 +429,14 @@ function HistoricoCobrancas({ aoErro, aoOk }: { aoErro: (m: string) => void; aoO
                   <td className="num quebra" data-rotulo="Cobrança">
                     {NOMES_COBRANCA[c.tipo] ?? c.tipo}
                     {c.corpo && (
-                      <details className="cobranca-ver">
-                        <summary>Ver o e-mail</summary>
-                        {c.assunto && <p><strong>{c.assunto}</strong></p>}
-                        <pre className="cobranca-texto">{c.corpo}</pre>
-                      </details>
+                      <button type="button" className="botao-link link-acao link-email" onClick={() => abrirEmail(c.id)}>
+                        Ver o e-mail ›
+                      </button>
                     )}
                   </td>
                   <td className="num" data-rotulo="Quando">{data(c.em)}</td>
                   <td className="num" data-rotulo="Situação">
-                    {c.situacao === 'erro' ? (
-                      <span className="selo selo-mini selo-doc-vencido" title={c.erro ?? undefined}>Não saiu{c.erro ? `: ${c.erro.slice(0, 40)}` : ''}</span>
-                    ) : c.canal === 'outlook' ? (
-                      <span className="selo selo-mini selo-encerrado">Aberta no Outlook</span>
-                    ) : c.teste ? (
-                      <span className="selo selo-mini selo-em_analise">Enviada em teste</span>
-                    ) : (
-                      <span className="selo selo-mini selo-liberado">Enviada</span>
-                    )}
+                    <SituacaoCobranca c={c} />
                   </td>
                 </tr>
               ))}
@@ -453,6 +457,51 @@ function HistoricoCobrancas({ aoErro, aoOk }: { aoErro: (m: string) => void; aoO
           }
         />
       )}
+    </div>
+  );
+}
+
+function SituacaoCobranca({ c }: { c: CobrancaEnviada }) {
+  if (c.situacao === 'erro') return <span className="selo selo-mini selo-doc-vencido" title={c.erro ?? undefined}>Não saiu{c.erro ? `: ${c.erro.slice(0, 40)}` : ''}</span>;
+  if (c.canal === 'outlook') return <span className="selo selo-mini selo-encerrado">Aberta no Outlook</span>;
+  if (c.teste) return <span className="selo selo-mini selo-em_analise">Enviada em teste</span>;
+  return <span className="selo selo-mini selo-liberado">Enviada</span>;
+}
+
+// Um e-mail de cobrança aberto: assunto, para quem, quando, situação e o texto, como o fornecedor recebe.
+function EmailCobranca({ c, aoVoltar }: { c: CobrancaEnviada | null; aoVoltar: () => void }) {
+  const voltar = (
+    <button type="button" className="link-voltar botao-link ficha-voltar" onClick={aoVoltar}>
+      ‹ Voltar para Notificações
+    </button>
+  );
+  if (!c) {
+    return (
+      <div className="ficha-coluna email-cobranca">
+        {voltar}
+        <p className="vazio">E-mail não encontrado nos últimos 90 dias.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="ficha-coluna email-cobranca">
+      {voltar}
+      <section className="ficha-cartao email-cartao">
+        <span className="notificacao-tipo">{NOMES_COBRANCA[c.tipo] ?? c.tipo}</span>
+        <h2 className="email-assunto">{(c.assunto ?? 'Sem assunto').replace(/^\[TESTE[^\]]*\]\s*/, '')}</h2>
+        <dl className="ficha-pares email-dados">
+          <div><dt>Para quem</dt><dd>{c.titulo || '-'}</dd></div>
+          <div><dt>E-mail</dt><dd>{c.para || 'sem e-mail'}</dd></div>
+          <div><dt>Quando</dt><dd>{new Date(c.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd></div>
+          <div><dt>Situação</dt><dd><SituacaoCobranca c={c} /></dd></div>
+        </dl>
+        {c.situacao === 'erro' && c.erro && <p className="aviso aviso-erro">O e-mail não saiu: {c.erro}</p>}
+        {c.teste && c.assunto?.startsWith('[TESTE') && <p className="aviso aviso-info">Enviado em modo de teste: foi só para o e-mail de teste, não para o destinatário.</p>}
+        <div className="email-corpo">{c.corpo}</div>
+      </section>
+      <div>
+        <button type="button" className="botao botao-secundario" onClick={aoVoltar}>Voltar para Notificações</button>
+      </div>
     </div>
   );
 }

@@ -173,7 +173,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         ],
       },
       {
-        titulo: 'Medição e cobrança',
+        titulo: 'Gestão de medição',
         itens: [
           { to: '/medicao', rotulo: 'Medição', icone: 'medicao' },
         ],
