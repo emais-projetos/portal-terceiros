@@ -94,6 +94,7 @@ function textoEvento(e: EventoFornecedor, nomeObra: (id: string) => string, nome
       return `Cadastro alterado${campos.length ? `: ${campos.join(', ')}` : ''}`;
     }
     case 'categorias_alteradas': return 'Categorias de serviço alteradas';
+    case 'etiquetas_alteradas': return 'Etiquetas alteradas';
     case 'tipos_fornecedor_alterados': return 'Tipo de fornecedor alterado';
     case 'situacao_fornecedor_alterada': return `Situação de ${sit('de')} para ${sit('para')}${t('motivo') ? `: ${t('motivo')}` : ''}`;
     case 'homologacao_cadastrada': return 'Cadastrado para homologação';

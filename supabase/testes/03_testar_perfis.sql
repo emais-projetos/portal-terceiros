@@ -1061,6 +1061,38 @@ select teste.igual('Categorias: histórico da configuração', $q$select 1 from 
 select teste.sair();
 select teste.igual('Categorias: removida sai do fornecedor', format($q$select 1 from empresas where id = %L and categorias = '{pintura}'$q$, :E1), 1);
 update empresas set categorias = '{}' where id = :E1;
+-- Etiquetas: uso interno da gestão; fornecedor e TST não veem nem marcam.
+select teste.entrar(:S1);
+select salvar_etiqueta_fornecedor(null, 'Preferencial', 'verde') as "ETQ" \gset
+select teste.bloqueado('Etiquetas: nome repetido', $q$select salvar_etiqueta_fornecedor(null, 'preferencial', 'azul')$q$);
+select teste.bloqueado('Etiquetas: nome curto', $q$select salvar_etiqueta_fornecedor(null, 'a', 'azul')$q$);
+select teste.bloqueado('Etiquetas: cor que não existe', $q$select salvar_etiqueta_fornecedor(null, 'Outra', 'rosa')$q$);
+select salvar_etiqueta_fornecedor(:'ETQ', 'Preferencial obra', 'roxo');
+select teste.bloqueado('Etiquetas: etiqueta que não existe', format($q$select definir_etiquetas_fornecedor(%L, array['inexistente'])$q$, :E1));
+select definir_etiquetas_fornecedor(:E1, array[:'ETQ']);
+select teste.igual('Etiquetas: ficha traz a etiqueta', format($q$select 1 from jsonb_array_elements(fornecedores_cadastro(%L)) x where x->'etiquetas' = to_jsonb(array[%L])$q$, :E1, :'ETQ'), 1);
+select teste.igual('Etiquetas: contagem e cor', format($q$select 1 from jsonb_array_elements(lista_etiquetas_fornecedor()) x where x->>'codigo' = %L and (x->>'fornecedores')::int = 1 and x->>'cor' = 'roxo' and x->>'nome' = 'Preferencial obra'$q$, :'ETQ'), 1);
+select teste.igual('Etiquetas: histórico do fornecedor', format($q$select 1 from jsonb_array_elements(historico_fornecedor(%L)) x where x->>'acao' = 'etiquetas_alteradas'$q$, :E1), 1);
+select teste.sair();
+select teste.entrar(:F1);
+select teste.igual('Etiquetas: fornecedor não lê a lista', $q$select 1 from etiquetas_fornecedor$q$, 0);
+select teste.igual('Etiquetas: fornecedor não vê as suas', $q$select 1 from empresas_etiquetas$q$, 0);
+select teste.igual('Etiquetas: fornecedor não vê a configuração', $q$select jsonb_array_elements(lista_etiquetas_fornecedor())$q$, 0);
+select teste.bloqueado('Etiquetas: fornecedor não cria', $q$select salvar_etiqueta_fornecedor(null, 'Minha', 'azul')$q$);
+select teste.bloqueado('Etiquetas: fornecedor não marca', format($q$select definir_etiquetas_fornecedor(%L, '{}')$q$, :E1));
+select teste.bloqueado('Etiquetas: fornecedor não remove', format($q$select remover_etiqueta_fornecedor(%L)$q$, :'ETQ'));
+select teste.bloqueado('Etiquetas: fornecedor não grava direto', format($q$insert into empresas_etiquetas (empresa_id, etiqueta) values (%L, %L)$q$, :E1, :'ETQ'));
+select teste.sair();
+select teste.entrar(:T1);
+select teste.igual('Etiquetas: TST não vê', $q$select 1 from empresas_etiquetas$q$, 0);
+select teste.bloqueado('Etiquetas: TST não marca', format($q$select definir_etiquetas_fornecedor(%L, '{}')$q$, :E1));
+select teste.sair();
+select teste.entrar(:A);
+select teste.igual('Etiquetas: administrativo vê', $q$select 1 from empresas_etiquetas$q$, 1);
+select teste.igual('Etiquetas: remover tira do fornecedor', format($q$select remover_etiqueta_fornecedor(%L)$q$, :'ETQ'), 1);
+select teste.igual('Etiquetas: removida some da lista', $q$select jsonb_array_elements(lista_etiquetas_fornecedor())$q$, 0);
+select teste.sair();
+select teste.igual('Etiquetas: removida sai do fornecedor', format($q$select 1 from empresas_etiquetas where empresa_id = %L$q$, :E1), 0);
 -- Consulta na Receita (a função consultar-cnpj grava com a chave de serviço)
 insert into consultas_receita (cnpj, situacao, resultado) values ('77111222000133', 'ATIVA',
   '{"aviso_para_o_suprimentos":"Nenhum: CNPJ ativo.","situacao_desde":"03/11/2005","so_para_consulta":{"abertura":"03/11/2005","cnae_principal":"4120-4/00 CONSTRUÇÃO DE EDIFÍCIOS"},
