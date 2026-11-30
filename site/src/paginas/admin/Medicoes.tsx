@@ -287,7 +287,7 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
                 </div>
               )}
               <div className="tabela-rolagem">
-                <table className="tabela tabela-lista">
+                <table className="tabela tabela-lista tabela-densa tabela-medicao">
                   <thead>
                     <tr>
                       <th scope="col"><span className="sr">Marcar</span></th>
@@ -316,23 +316,23 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
                         </td>
                         <th scope="row">
                           {m.empresa}
-                          <small className="sub">{formatarCnpj(m.cnpj)}{m.email_cobranca ? '' : ', sem e-mail'}</small>
+                          <small className="sub">{formatarCnpj(m.cnpj)}{!m.email_cobranca && <span className="texto-alerta"> · sem e-mail</span>}</small>
                         </th>
-                        <td>{m.obra ?? <span className="sub">Sem obra (planilha)</span>}</td>
-                        {competencia === TODOS && <td>{mesCurto(m.competencia)}</td>}
-                        <td>
-                          <span className={`selo ${seloDeMedicao(m)}`}>{rotuloMedicao(m)}</span>
+                        <td className="num quebra" data-rotulo="Obra">{m.obra ?? <span className="sub">Sem obra (planilha)</span>}</td>
+                        {competencia === TODOS && <td className="num" data-rotulo="Mês">{mesCurto(m.competencia)}</td>}
+                        <td className="num" data-rotulo="Situação">
+                          <span className={`selo selo-mini ${seloDeMedicao(m)}`}>{rotuloMedicao(m)}</span>
                           {m.dispensada_em && <small className="sub" title={m.motivo_dispensa ?? ''}>{m.motivo_dispensa}</small>}
                           {m.retida && <small className="sub texto-erro">retida</small>}
                           {m.em_atraso && <small className="sub texto-alerta">em atraso, até {data(m.prazo_combinado && m.prazo_combinado > m.tolerancia ? m.prazo_combinado : m.tolerancia).slice(0, 5)}</small>}
                           {m.prazo_combinado && m.status !== 'aprovada' && <small className="sub">combinado até {data(m.prazo_combinado).slice(0, 5)}</small>}
                         </td>
-                        <td>
+                        <td className="num" data-rotulo="Entrega">
                           {m.dispensada_em ? <span className="sub">Dispensada em {data(m.dispensada_em)}</span> : m.primeiro_envio_em ? data(m.primeiro_envio_em) : <span className="sub">Não enviada</span>}
                           {m.primeiro_envio_em && <small className={m.entregue_no_prazo ? 'sub' : 'sub texto-alerta'}>{m.entregue_no_prazo ? 'no prazo' : 'fora do prazo'}</small>}
                         </td>
-                        <td>{oQueFalta(m)}</td>
-                        <td>{m.ultima_cobranca_em ? data(m.ultima_cobranca_em) : <span className="sub">Nunca</span>}</td>
+                        <td className="num quebra" data-rotulo="O que falta">{oQueFalta(m)}</td>
+                        <td className="num" data-rotulo="Cobrança">{m.ultima_cobranca_em ? data(m.ultima_cobranca_em) : <span className="sub">Nunca</span>}</td>
                         <td className="acoes">
                           <Link className={m.status === 'em_analise' ? 'botao botao-pequeno' : 'botao botao-secundario botao-pequeno'} to={`/medicao?m=${m.id}&mes=${competencia}`}>
                             {m.status === 'em_analise' ? 'Conferir' : 'Abrir'}

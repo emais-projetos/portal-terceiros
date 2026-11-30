@@ -116,8 +116,8 @@ export function Colaboradores() {
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
 
-      <div className="filtros">
-        <label className="campo">
+      <div className="filtros filtros-linha">
+        <label className="campo campo-filtro">
           <span>Obra</span>
           <select value={obra} onChange={(e) => mudar('obra', e.target.value)}>
             <option value="">Todas as obras</option>
@@ -133,7 +133,7 @@ export function Colaboradores() {
       </div>
 
       {alocacoes && (
-      <div className="chips chips-filtro" role="group" aria-label="Situação">
+      <div className="chips chips-filtro chips-compactos" role="group" aria-label="Situação">
         {filtrosDoPerfil.map((f) => (
           <button
             key={f.id}
@@ -151,7 +151,7 @@ export function Colaboradores() {
       {!alocacoes && !erro && <Carregando />}
       {alocacoes && (
         <div className="tabela-rolagem">
-          <table className="tabela tabela-lista">
+          <table className="tabela tabela-lista tabela-densa">
             <thead>
               <tr>
                 <th scope="col">Colaborador</th>
@@ -165,31 +165,40 @@ export function Colaboradores() {
               {lista.map((a) => (
                 <tr key={a.alocacao_id} className="linha-clicavel" onClick={() => setAberta(a)}>
                   <th scope="row">
-                    <button type="button" className="link-botao" onClick={(e) => { e.stopPropagation(); setAberta(a); }}>
+                    <button type="button" className="link-botao link-nome" onClick={(e) => { e.stopPropagation(); setAberta(a); }}>
                       {a.colaborador}
                     </button>
                     <small className="sub">{a.empresa}{a.funcao ? `, ${a.funcao.toLowerCase()}` : ''}</small>
                   </th>
-                  <td>{a.obra}</td>
-                  <td>
-                    <span className={`selo selo-${a.status}`}>{rotuloStatus[a.status]}</span>
-                    {a.bloqueado && <span className="selo selo-bloqueado">Bloqueado</span>}
-                    {cadastro.has(a.colaborador_id) && <small className="sub texto-alerta">cadastro a corrigir</small>}
+                  <td className="num" data-rotulo="Obra">{a.obra}</td>
+                  <td className="num" data-rotulo="Situação">
+                    <span className="selos-linha">
+                      <span className={`selo selo-mini selo-${a.status}`}>{rotuloStatus[a.status]}</span>
+                      {a.bloqueado && <span className="selo selo-mini selo-bloqueado">Bloqueado</span>}
+                      {cadastro.has(a.colaborador_id) && <span className="selo selo-mini selo-pendente_fornecedor">Cadastro a corrigir</span>}
+                    </span>
                   </td>
-                  <td>
+                  <td className="num" data-rotulo="Pendências">
                     {a.status === 'encerrado' ? (
                       <span className="sub">Não se aplica</span>
-                    ) : a.impeditivos_pendentes > 0 ? (
-                      <>
-                        {a.impeditivos_pendentes} {a.impeditivos_pendentes === 1 ? 'impeditivo' : 'impeditivos'}
-                        <small className="sub">{[a.pendentes_adm && `${a.pendentes_adm} ADM`, a.pendentes_sst && `${a.pendentes_sst} SST`].filter(Boolean).join(', ')}</small>
-                      </>
+                    ) : a.impeditivos_pendentes > 0 || a.a_vencer > 0 ? (
+                      <span className="selos-linha">
+                        {a.impeditivos_pendentes > 0 && (
+                          <span
+                            className="selo selo-mini selo-doc-vencido"
+                            title={[a.pendentes_adm && `${a.pendentes_adm} ADM`, a.pendentes_sst && `${a.pendentes_sst} SST`].filter(Boolean).join(', ')}
+                          >
+                            {a.impeditivos_pendentes} impeditivo{a.impeditivos_pendentes === 1 ? '' : 's'}
+                            {[a.pendentes_adm && ` · ${a.pendentes_adm} ADM`, a.pendentes_sst && ` · ${a.pendentes_sst} SST`].filter(Boolean).join('')}
+                          </span>
+                        )}
+                        {a.a_vencer > 0 && <span className="selo selo-mini selo-doc-a_vencer">{a.a_vencer} vencendo</span>}
+                      </span>
                     ) : (
-                      <span className="sub">Nenhuma impeditiva</span>
+                      <span className="sub">Nenhuma</span>
                     )}
-                    {a.a_vencer > 0 && <small className="sub texto-alerta">{a.a_vencer} vencendo em breve</small>}
                   </td>
-                  <td>{a.data_integracao ? data(a.data_integracao) : <span className="sub">Não registrada</span>}</td>
+                  <td className="num" data-rotulo="Integração">{a.data_integracao ? data(a.data_integracao) : <span className="sub">Sem registro</span>}</td>
                 </tr>
               ))}
               {lista.length === 0 && (

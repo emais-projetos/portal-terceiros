@@ -56,7 +56,7 @@ function LinhaDocumento({ d, ocupado, aoAbrir, aoBaixar, aoAprovar, aoDevolver, 
         {d.tipos_documento.nome}
         <small className="sub">
           {d.tipos_documento.area}
-          {d.tipos_documento.impeditivo ? ', impeditivo' : ''}, enviado em {data(d.enviado_em)}
+          {d.tipos_documento.impeditivo ? ' · impeditivo' : ''}
         </small>
       </th>
       <td>
@@ -96,9 +96,9 @@ function LinhaDocumento({ d, ocupado, aoAbrir, aoBaixar, aoAprovar, aoDevolver, 
                 <button type="button" className="link-botao" title={a.nome_original} onClick={() => aoAbrir(a)}>
                   {nomePadronizado(d, a, ativos.indexOf(a) + 1, ativos.length)}
                 </button>
-                <small className="sub">
+                <small className="sub" title={a.baixado_em ? `Baixado em ${data(a.baixado_em)}` : undefined}>
                   {tamanhoArquivo(a.tamanho_bytes)}
-                  {a.baixado_em ? `, baixado em ${data(a.baixado_em)}` : ''}
+                  {a.baixado_em ? ' · baixado' : ''}
                 </small>
                 <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => aoBaixar(a)}>
                   Baixar
@@ -117,7 +117,7 @@ function LinhaDocumento({ d, ocupado, aoAbrir, aoBaixar, aoAprovar, aoDevolver, 
         </button>
         {!d.dispensado && (
           <button type="button" className="botao botao-discreto botao-pequeno" disabled={ocupado} title="Data de emissão ou vigência errada: corrige e aprova sem devolver" onClick={aoCorrigir}>
-            Corrigir data e aprovar
+            Corrigir data
           </button>
         )}
       </td>
@@ -393,7 +393,7 @@ export function Analise() {
                     </div>
                     {estaAberto && (
                       <div className="tabela-rolagem" id={idLista}>
-                        <table className="tabela tabela-lista">
+                        <table className="tabela tabela-lista tabela-analise">
                           <thead>
                             <tr>
                               <th scope="col">Documento</th>

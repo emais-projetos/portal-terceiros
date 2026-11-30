@@ -381,7 +381,26 @@ const blocoVazio = { conformidade: null, vistorias: 0, ultima: null, meses: [], 
 // ------------------------------------------------------------------ Respostas
 
 type Linha = Record<string, unknown>;
+// Fila da Análise de documentos (administrativo): documentos enviados e ainda não conferidos.
+function filaAnaliseDemo(): Linha[] {
+  const tipo = (c: string) => (referencia.tipos_documento as unknown as Linha[]).find((t) => t.codigo === c) ?? { nome: c };
+  const emp = (id: string) => ({ razao_social: empresa(id).razao_social, cnpj: empresa(id).cnpj });
+  const linha = (n: number, c: string, emp_id: string, pessoa: Pessoa | null, diasEnvio: number, emissao: number) => ({
+    id: `d6400000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, tipo_codigo: c, colaborador_id: pessoa?.id ?? null, empresa_id: emp_id, status: 'em_analise',
+    data_emissao: dias(emissao), data_vencimento_informada: null, dispensado: false, dados: {}, enviado_em: quando(diasEnvio), aceite_lgpd_em: quando(diasEnvio),
+    tipos_documento: tipo(c), empresas: emp(emp_id), colaboradores: pessoa ? { nome: pessoa.nome, cpf: '00000000000' } : null,
+    arquivos: [{ id: `d6500000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, caminho: 'demo', nome_original: `${c}.pdf`, tamanho_bytes: 180000 + n * 9000, tipo_mime: 'application/pdf', baixado_em: null, apagado_em: null }],
+  });
+  const p3 = pessoas[2];
+  const p8 = pessoas[pessoas.length - 1];
+  return [
+    linha(1, 'aso', E1, p3, -3, -10), linha(2, 'nr18', E1, p3, -3, -40), linha(3, 'epi', E1, p3, -3, -5),
+    linha(4, 'pgr', E1, null, -2, -60), linha(5, 'rg_cpf', p8.empresa, p8, -1, -900), linha(6, 'nr35', p8.empresa, p8, -1, -200),
+  ];
+}
+
 const TABELAS: Record<string, (modo: ModoDemo) => Linha[]> = {
+  documentos: (m) => (m === 'suprimentos' ? filaAnaliseDemo() : []),
   obras: () => obras,
   empresas: (m) => (m === 'fornecedor' ? empresasComObras.filter((e) => e.id === E1) : m === 'homologacao' ? [] : empresasComObras),
   empresas_obras: (m) => empresasComObras.filter((e) => m !== 'fornecedor' || e.id === E1).flatMap((e) => e.empresas_obras.map((eo) => ({ ...eo, empresa_id: e.id, empresas: { razao_social: e.razao_social } }))),
