@@ -18,6 +18,8 @@ import {
 import { definirTiposFornecedor, lerTiposFornecedor, nomesDosTipos, type TipoFornecedor } from '../../lib/tiposFornecedor';
 import { definirCategoriasFornecedor, lerCategorias, nomesDasCategorias, type CategoriaServico } from '../../lib/categorias';
 import { receitaAtiva, type CamposReceita } from '../../lib/receita';
+import { lerEtiquetas, type Etiqueta } from '../../lib/etiquetas';
+import { EditarEtiquetas } from '../../componentes/Etiquetas';
 import {
   AcessoDaEmpresa, ConviteOutlook, EscolherTipos, GRUPOS_CADASTRO, PedirMotivo, ReceitaNoCadastro, RegistrarContrato, SituacaoDoFornecedor, oQueOTipoPede,
   type PedidoContrato,
@@ -166,6 +168,7 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
   const [campos, setCampos] = useState<CampoHomologacao[]>([]);
   const [categoriasL, setCategoriasL] = useState<CategoriaServico[]>([]);
   const [tiposF, setTiposF] = useState<TipoFornecedor[]>([]);
+  const [etiquetasL, setEtiquetasL] = useState<Etiqueta[]>([]);
   const [acessos, setAcessos] = useState<Awaited<ReturnType<typeof lerAcessosPorEmpresa>> | null>(null);
   const [eventos, setEventos] = useState<EventoFornecedor[]>([]);
   const [pedidos, setPedidos] = useState<PedidoObra[]>([]);
@@ -184,6 +187,7 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
 
   const carregar = useCallback(async () => {
     try {
+      lerEtiquetas(true).then(setEtiquetasL).catch(() => undefined);
       const [x, t, c, f, a, h, p, cat, tf] = await Promise.all([
         lerDetalheHomologacao(empresaId), lerTiposHomologacao(true), lerCamposHomologacao(), lerFornecedoresCadastro(empresaId),
         lerAcessosPorEmpresa().catch(() => null), lerHistoricoFornecedor(empresaId).catch(() => [] as EventoFornecedor[]),
@@ -330,6 +334,17 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
         <span className={`selo ${receitaAtiva(cad.receita.situacao) ? 'selo-encerrado' : 'selo-bloqueado'}`} title={cad.receita.aviso ?? undefined}>
           Receita: {cad.receita.situacao.toLowerCase()}
         </span>
+      )}
+      {cad && (
+        <EditarEtiquetas
+          empresaId={cad.empresa_id}
+          marcadas={cad.etiquetas ?? []}
+          lista={etiquetasL}
+          aoMudar={async (msg) => {
+            setOk(msg);
+            await carregar();
+          }}
+        />
       )}
     </span>
   );

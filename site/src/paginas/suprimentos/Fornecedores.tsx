@@ -10,19 +10,21 @@ import {
 } from '../../lib/homologacao';
 import { lerTiposFornecedor, nomesDosTipos, type TipoFornecedor } from '../../lib/tiposFornecedor';
 import { lerCategorias, type CategoriaServico } from '../../lib/categorias';
+import { lerEtiquetas, type Etiqueta } from '../../lib/etiquetas';
+import { EtiquetasDe } from '../../componentes/Etiquetas';
 import { NovoFornecedor } from './Dialogos';
 import { FichaFornecedor } from './Ficha';
 
 
 // Filtros da lista: ficam na URL, então voltar da ficha mantém o que estava filtrado.
-type ChaveFiltro = 'doc' | 'contrato' | 'acesso' | 'sit' | 'tipo' | 'cat';
+type ChaveFiltro = 'doc' | 'contrato' | 'acesso' | 'sit' | 'tipo' | 'cat' | 'etq';
 const FILTROS_LISTA: { chave: ChaveFiltro; rotulo: string; opcoes: [string, string][] }[] = [
   { chave: 'doc', rotulo: 'Documentos', opcoes: [['', 'Todos'], ['vencido', 'Com vencido'], ['vencendo', 'Vencendo'], ['faltando', 'Faltando']] },
   { chave: 'contrato', rotulo: 'Contrato e BP', opcoes: [['', 'Todos'], ['regularizar', 'A regularizar'], ['sem', 'Sem contrato ou BP']] },
   { chave: 'acesso', rotulo: 'Acesso ao portal', opcoes: [['', 'Todos'], ['sem', 'Sem acesso'], ['nunca', 'Nunca entrou']] },
   { chave: 'sit', rotulo: 'Situação', opcoes: [['', 'Ativos'], ['bloqueados', 'Só bloqueados'], ['inativos', 'Inativos']] },
 ];
-const CHAVES_FILTRO: ChaveFiltro[] = ['doc', 'contrato', 'acesso', 'sit', 'tipo', 'cat'];
+const CHAVES_FILTRO: ChaveFiltro[] = ['doc', 'contrato', 'acesso', 'sit', 'tipo', 'cat', 'etq'];
 
 
 // Fornecedores (Suprimentos e administrativo): uma lista só com o cadastro, o acesso ao portal e o que falta regularizar (BP, contrato).
@@ -63,6 +65,7 @@ export function Fornecedores() {
     novosParams((p) => ['q', ...CHAVES_FILTRO].forEach((k) => p.delete(k)));
   };
   const [categoriasL, setCategoriasL] = useState<CategoriaServico[]>([]);
+  const [etiquetasL, setEtiquetasL] = useState<Etiqueta[]>([]);
   const [tiposF, setTiposF] = useState<TipoFornecedor[]>([]);
 
   const carregar = useCallback(async () => {
@@ -70,6 +73,7 @@ export function Fornecedores() {
       const [e, r, a, tf] = await Promise.all([lerFornecedoresCadastro(), lerARegularizar(), lerAcessosPorEmpresa(), lerTiposFornecedor(true)]);
       setTiposF(tf);
       lerCategorias(true).then(setCategoriasL).catch(() => setCategoriasL([]));
+      lerEtiquetas(true).then(setEtiquetasL).catch(() => setEtiquetasL([]));
       setEmpresas(e);
       setAcessos(a);
       setRegularizar(r);
@@ -103,6 +107,7 @@ export function Fornecedores() {
       if (termo && !nome.includes(termo) && !(digitos.length >= 3 && e.cnpj.includes(digitos))) return false;
       if (filtros.tipo && !(e.tipos?.length ? e.tipos : ['mao_de_obra']).includes(filtros.tipo)) return false;
       if (filtros.cat && !(e.categorias ?? []).includes(filtros.cat)) return false;
+      if (filtros.etq && !(e.etiquetas ?? []).includes(filtros.etq)) return false;
       // Inativo só aparece no filtro dele; bloqueado aparece junto com os ativos.
       if (filtros.sit === 'inativos') { if (e.situacao !== 'inativo') return false; }
       else if (e.situacao === 'inativo') return false;
@@ -170,6 +175,15 @@ export function Fornecedores() {
                 {categoriasL.map((c) => <option key={c.codigo} value={c.codigo}>{c.nome}</option>)}
               </select>
             </label>
+            {etiquetasL.length > 0 && (
+              <label className="campo campo-filtro">
+                <span>Etiqueta</span>
+                <select value={filtros.etq} className={filtros.etq ? 'filtro-ativo' : undefined} onChange={(e) => mudarFiltro('etq', e.target.value)}>
+                  <option value="">Todas</option>
+                  {etiquetasL.map((t) => <option key={t.codigo} value={t.codigo}>{t.nome}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           <div className="barra-resultado">
             <span className="sub">
@@ -218,6 +232,7 @@ export function Fornecedores() {
                           <small className="sub">
                             {[formatarCnpj(e.cnpj), local, nomesDosTipos(e.tipos, tiposF), e.subcontratada ? 'subcontratada' : ''].filter(Boolean).join(' · ')}
                           </small>
+                          <EtiquetasDe codigos={e.etiquetas} lista={etiquetasL} />
                         </th>
                         <td className="num" data-rotulo="Homologação">
                           <span className={`selo selo-mini ${SELO_HOMOLOGACAO[e.homologacao]}`}>{e.homologacao === 'anterior' ? 'Anterior' : NOMES_SITUACAO_HOMOLOGACAO[e.homologacao]}</span>

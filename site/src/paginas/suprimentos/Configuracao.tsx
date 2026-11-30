@@ -14,11 +14,14 @@ import {
 } from '../../lib/tiposFornecedor';
 import { lerResumoCategorias, removerCategoria, salvarCategoria, type CategoriaResumo } from '../../lib/categorias';
 import { ModelosEmail } from '../admin/RegrasEmails';
+import { CORES_ETIQUETA, NOMES_COR, lerEtiquetas, removerEtiqueta, salvarEtiqueta, type CorEtiqueta, type Etiqueta } from '../../lib/etiquetas';
+import { SeloEtiqueta } from '../../componentes/Etiquetas';
 
 const ABAS = [
   ['formulario', 'Formulário da homologação'],
   ['tipos', 'Tipos de fornecedor'],
   ['categorias', 'Categorias de serviço'],
+  ['etiquetas', 'Etiquetas'],
   ['emails', 'E-mails'],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
@@ -41,7 +44,7 @@ export function Configuracao() {
         </nav>
       }
     >
-      {aba === 'emails' ? <ModelosEmail /> : aba === 'tipos' ? <TiposFornecedorConfig /> : aba === 'categorias' ? <CategoriasConfig /> : <FormularioHomologacao />}
+      {aba === 'emails' ? <ModelosEmail /> : aba === 'tipos' ? <TiposFornecedorConfig /> : aba === 'categorias' ? <CategoriasConfig /> : aba === 'etiquetas' ? <EtiquetasConfig /> : <FormularioHomologacao />}
     </Pagina>
   );
 }
@@ -838,6 +841,141 @@ function EditarCategoria({ categoria, aoFechar, aoSalvar }: { categoria: Categor
         <div className="linha-botoes">
           <button className="botao" type="submit" disabled={nome.trim().length < 3 || enviando}>{enviando ? 'Salvando' : nova ? 'Incluir categoria' : 'Salvar'}</button>
           <button className="botao botao-discreto" type="button" onClick={aoFechar}>Cancelar</button>
+        </div>
+      </form>
+    </Dialogo>
+  );
+}
+
+// Etiquetas livres dos fornecedores: só para o Suprimentos e o administrativo organizarem e filtrarem a lista.
+function EtiquetasConfig() {
+  const [lista, setLista] = useState<Etiqueta[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  const [editando, setEditando] = useState<Etiqueta | 'nova' | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      setLista(await lerEtiquetas(true));
+    } catch (e) {
+      setErro(mensagemDeErro(e as Error));
+    }
+  }, []);
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  async function remover(e: Etiqueta) {
+    const aviso = e.fornecedores ? ` Ela sai ${e.fornecedores === 1 ? 'do fornecedor que estava' : `dos ${e.fornecedores} fornecedores que estavam`} com ela.` : '';
+    if (!window.confirm(`Remover a etiqueta "${e.nome}"?${aviso}`)) return;
+    setErro(null);
+    try {
+      await removerEtiqueta(e.codigo);
+      setOk(`Etiqueta "${e.nome}" removida.`);
+      await carregar();
+    } catch (er) {
+      setErro(mensagemDeErro(er as Error));
+    }
+  }
+
+  if (!lista && !erro) return <Carregando />;
+  return (
+    <>
+      {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
+      {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
+      <div className="barra-lista">
+        <p className="apoio">Marcações internas para organizar e filtrar os fornecedores. O fornecedor não vê. Também dá para criar na ficha.</p>
+        <button type="button" className="botao" onClick={() => setEditando('nova')}>Incluir etiqueta</button>
+      </div>
+      {(lista ?? []).length === 0 ? (
+        <p className="vazio">Nenhuma etiqueta ainda. Exemplos: Preferencial, Só emergência, Em avaliação.</p>
+      ) : (
+        <div className="tabela-rolagem">
+          <table className="tabela tabela-lista">
+            <thead>
+              <tr>
+                <th scope="col">Etiqueta</th>
+                <th scope="col">Fornecedores</th>
+                <th scope="col"><span className="sr">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(lista ?? []).map((e) => (
+                <tr key={e.codigo}>
+                  <th scope="row"><SeloEtiqueta e={e} /></th>
+                  <td>{e.fornecedores ?? 0}</td>
+                  <td className="acoes">
+                    <button type="button" className="botao botao-secundario botao-pequeno" onClick={() => setEditando(e)}>Editar</button>
+                    <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => remover(e)}>Remover</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <EditarEtiqueta
+        etiqueta={editando}
+        aoFechar={() => setEditando(null)}
+        aoSalvar={async (msg) => {
+          setEditando(null);
+          setOk(msg);
+          await carregar();
+        }}
+      />
+    </>
+  );
+}
+
+function EditarEtiqueta({ etiqueta, aoFechar, aoSalvar }: { etiqueta: Etiqueta | 'nova' | null; aoFechar: () => void; aoSalvar: (msg: string) => Promise<void> }) {
+  const atual = etiqueta && etiqueta !== 'nova' ? etiqueta : null;
+  const [nome, setNome] = useState('');
+  const [cor, setCor] = useState<CorEtiqueta>('azul');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    if (!etiqueta) return;
+    setNome(atual?.nome ?? '');
+    setCor(atual?.cor ?? 'azul');
+    setErro(null);
+  }, [etiqueta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setErro(null);
+    try {
+      await salvarEtiqueta(atual?.codigo ?? null, nome.trim(), cor);
+      await aoSalvar(atual ? `Etiqueta "${nome.trim()}" salva.` : `Etiqueta "${nome.trim()}" incluída.`);
+    } catch (er) {
+      setErro(mensagemDeErro(er as Error));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Dialogo aberto={!!etiqueta} titulo={atual ? 'Editar etiqueta' : 'Incluir etiqueta'} aoFechar={aoFechar}>
+      <form className="formulario" onSubmit={enviar}>
+        <label className="campo">
+          <span>Nome</span>
+          <input value={nome} maxLength={40} required minLength={2} onChange={(e) => setNome(e.target.value)} />
+        </label>
+        <fieldset className="campo-grupo">
+          <legend>Cor</legend>
+          <div className="cores-etiqueta">
+            {CORES_ETIQUETA.map((c) => (
+              <button key={c} type="button" className={`etiqueta etiqueta-${c}`} aria-pressed={cor === c} onClick={() => setCor(c)}>
+                {cor === c ? '✓ ' : ''}{NOMES_COR[c]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <p>Como fica: <SeloEtiqueta e={{ codigo: '', nome: nome.trim() || 'Etiqueta', cor }} /></p>
+        {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
+        <div className="linha-botoes">
+          <button type="submit" className="botao" disabled={enviando || nome.trim().length < 2}>{enviando ? 'Salvando' : 'Salvar'}</button>
+          <button type="button" className="botao botao-discreto" onClick={aoFechar}>Cancelar</button>
         </div>
       </form>
     </Dialogo>

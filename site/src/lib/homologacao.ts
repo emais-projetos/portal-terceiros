@@ -544,6 +544,7 @@ export type FornecedorCadastro = {
   codigo_bp: string | null;
   tipos: string[];
   categorias: string[];
+  etiquetas?: string[];
   exige_colaboradores: boolean;
   exige_mensal: boolean;
   situacao: SituacaoFornecedor;

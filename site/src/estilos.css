@@ -3444,3 +3444,25 @@ button.celula:hover {
   .email-dados { grid-template-columns: 1fr; }
 }
 
+
+/* Etiquetas livres dos fornecedores (uso interno) */
+.etiquetas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.etiqueta { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; line-height: 1.5; border: 1px solid transparent; white-space: nowrap; }
+.etiqueta-verde { background: #e3f4ee; color: #16624f; border-color: #bfe3d5; }
+.etiqueta-azul { background: #e6effb; color: #1f4f8a; border-color: #c3d6f2; }
+.etiqueta-roxo { background: #efe9f8; color: #5b3a8c; border-color: #d8cbee; }
+.etiqueta-laranja { background: #fdf1d6; color: #7a5200; border-color: #f1d58a; }
+.etiqueta-vermelho { background: #fbe7e3; color: #8f2a19; border-color: #f2c4ba; }
+.etiqueta-cinza { background: #eef2f7; color: #2f4858; border-color: #d5deea; }
+.etiqueta-mais { background: var(--superficie); color: var(--petroleo); border: 1px dashed var(--petroleo); cursor: pointer; list-style: none; }
+.etiqueta-mais::-webkit-details-marker { display: none; }
+.menu-etiquetas { display: inline-block; position: relative; }
+.menu-etiquetas-lista {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 280px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: 10px; box-shadow: 0 8px 24px rgba(47, 72, 88, 0.16);
+}
+.menu-etiquetas-lista .botao { align-self: flex-start; }
+.menu-etiquetas-lista .opcao { padding: 2px 0; }
+.cores-etiqueta { display: flex; flex-wrap: wrap; gap: 6px; }
+.cores-etiqueta .etiqueta { cursor: pointer; font: inherit; font-size: 0.75rem; font-weight: 600; }
+.cores-etiqueta .etiqueta[aria-pressed='true'] { outline: 2px solid var(--petroleo); outline-offset: 1px; }

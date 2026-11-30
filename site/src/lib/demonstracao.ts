@@ -276,7 +276,7 @@ const dadosCadastro = {
 };
 const fornecedoresCadastro = empresasComObras.map((e) => ({
   empresa_id: e.id, razao_social: e.razao_social, cnpj: e.cnpj, ativa: true, homologacao: e.homologacao, codigo_bp: e.codigo_bp, liberado_em: e.portal_liberado_em,
-  tipos: e.tipos, categorias: e.categorias, exige_colaboradores: e.exige_colaboradores, exige_mensal: e.exige_mensal,
+  tipos: e.tipos, categorias: e.categorias, etiquetas: e.id === E1 ? ['preferencial'] : e.id === E3 ? ['so_emergencia', 'em_avaliacao'] : [], exige_colaboradores: e.exige_colaboradores, exige_mensal: e.exige_mensal,
   situacao: e.id === E3 ? 'bloqueado' : 'ativo', situacao_motivo: e.id === E3 ? 'Documento de seguro adulterado na medição' : null,
   situacao_em: e.id === E3 ? dias(-3) : null, situacao_por: e.id === E3 ? 'Suprimentos Exemplo' : null,
   email_acesso: e.email_acesso, emails_contato: e.id === E1 ? 'financeiro@eletrica.exemplo' : null, dados: dadosCadastro,
@@ -487,6 +487,11 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
       base(12, 'MI ALVENARIA LTDA', 'homologada', -50, { homologada_em: d(-18), eventos: [ev('homologacao_enviada', -40), ev('homologacao_devolvida', -35, 'CRF do FGTS vencida'), ev('homologacao_enviada', -25), ev('homologada', -18)], documentos_devolvidos: [{ documento: 'CRF: certidão de regularidade do FGTS', motivo: 'Vencida', em: d(-35) }] }),
     ];
   },
+  lista_etiquetas_fornecedor: () => [
+    { codigo: 'em_avaliacao', nome: 'Em avaliação', cor: 'azul', fornecedores: 1 },
+    { codigo: 'preferencial', nome: 'Preferencial', cor: 'verde', fornecedores: 1 },
+    { codigo: 'so_emergencia', nome: 'Só emergência', cor: 'laranja', fornecedores: 1 },
+  ],
   lista_categorias_servico: () =>
     [...categoriasServico].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((c) => ({ ...c, fornecedores: empresas.filter((e) => e.categorias.includes(c.codigo)).length })),
   lista_tipos_fornecedor: () =>
