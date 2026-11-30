@@ -35,6 +35,7 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   liberar_portal: 'notif-portal',
   aviso_liberacao: 'notif-portal',
   pedido_obra: 'notif-pedido',
+  volta_prevista: 'notif-pedido',
   ajuda: 'notif-ajuda',
 };
 
@@ -141,6 +142,8 @@ export function Notificacoes() {
             {n.tipo === 'registrar_contrato' && ficha}
           </>
         );
+      case 'volta_prevista':
+        return n.empresa_id ? <Link className="botao botao-pequeno" to={linkFicha(perfil, n.empresa_id, 'obras')}>Ver obras</Link> : null;
       case 'aviso_liberacao':
         return <button type="button" className="botao botao-pequeno" onClick={() => setAvisar(n)}>Avisar</button>;
       case 'homologacao':

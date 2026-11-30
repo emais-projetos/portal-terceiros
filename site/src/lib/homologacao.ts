@@ -1,3 +1,4 @@
+import type { PausaObra } from './pausas';
 // Homologação de fornecedores (Suprimentos), contratos e liberação do portal (administrativo).
 // As regras ficam no banco (migração 055); aqui só chamamos as funções e montamos os dados para as telas.
 import { FunctionsHttpError } from '@supabase/supabase-js';
@@ -337,7 +338,7 @@ export type DetalheHomologacao = {
   obras_previstas: { id: string; nome: string }[];
   documentos: DocumentoHomologacao[];
   contratos: ContratoFornecedor[];
-  obras_ativas: { id: string; nome: string; numero_contrato: string | null }[];
+  obras_ativas: { id: string; nome: string; numero_contrato: string | null; pausa?: PausaObra | null }[];
 };
 
 export async function lerDetalheHomologacao(empresaId: string): Promise<DetalheHomologacao> {

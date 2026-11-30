@@ -20,6 +20,7 @@ import { definirCategoriasFornecedor, lerCategorias, nomesDasCategorias, type Ca
 import { receitaAtiva, type CamposReceita } from '../../lib/receita';
 import { lerEtiquetas, type Etiqueta } from '../../lib/etiquetas';
 import { EditarEtiquetas } from '../../componentes/Etiquetas';
+import { PausarAtuacao, ReativarAtuacao } from '../../componentes/PausaObra';
 import {
   AcessoDaEmpresa, ConviteOutlook, EscolherTipos, GRUPOS_CADASTRO, PedirMotivo, ReceitaNoCadastro, RegistrarContrato, SituacaoDoFornecedor, oQueOTipoPede,
   type PedidoContrato,
@@ -180,6 +181,8 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
   const [devolverDoc, setDevolverDoc] = useState<DocumentoHomologacao | null>(null);
   const [dialogo, setDialogo] = useState<'devolver' | 'reprovar' | null>(null);
   const [encerrar, setEncerrar] = useState<string | null>(null);
+  const [pausar, setPausar] = useState<{ obra: string | null } | null>(null);
+  const [reativar, setReativar] = useState<string | null>(null);
   const [recusar, setRecusar] = useState<PedidoObra | null>(null);
   const [contrato, setContrato] = useState<PedidoContrato | null>(null);
   const [qualificacao, setQualificacao] = useState<Record<string, RespostaQualificacao>>({});
@@ -484,7 +487,46 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
           aoEncerrar={setEncerrar}
           aoRecusar={setRecusar}
           aoErro={setErro}
+          aoPausar={(obra) => setPausar({ obra })}
+          aoReativar={setReativar}
         />
+      )}
+      {d && (
+        <>
+          <PausarAtuacao
+            aberto={!!pausar}
+            empresaId={d.empresa_id}
+            empresaNome={d.razao_social}
+            obras={d.obras_ativas}
+            obraInicial={pausar?.obra ?? null}
+            aoFechar={() => setPausar(null)}
+            aoFeito={async (msg) => {
+              setPausar(null);
+              setOk(msg);
+              await carregar();
+            }}
+          />
+          <ReativarAtuacao
+            obra={d.obras_ativas.find((o) => o.id === reativar) ?? null}
+            contratos={d.contratos}
+            aoCadastro={() => {
+              setReativar(null);
+              irPara('cadastro');
+            }}
+            aoRegistrarContrato={(obraId) =>
+              setContrato({
+                empresaId: d.empresa_id, empresaNome: d.razao_social, codigoBp: d.codigo_bp, contrato: null,
+                obrasIniciais: [obraId], titulo: `Contrato da volta em ${d.obras_ativas.find((o) => o.id === obraId)?.nome ?? ''}`,
+              })
+            }
+            aoFechar={() => setReativar(null)}
+            aoFeito={async (msg) => {
+              setReativar(null);
+              setOk(msg);
+              await carregar();
+            }}
+          />
+        </>
       )}
 
       {aba === 'acesso' && cad && (
@@ -1404,7 +1446,7 @@ function AbaCadastro({ cad, tiposF, categoriasL, foco, aoSalvar }: {
 // ------------------------------------------------------------------------------------------------ Obras e contratos
 
 function AbaObras({
-  d, cad, pedidos, podeContrato, aoRegistrar, aoEditar, aoEncerrar, aoRecusar, aoErro,
+  d, cad, pedidos, podeContrato, aoRegistrar, aoEditar, aoEncerrar, aoRecusar, aoErro, aoPausar, aoReativar,
 }: {
   d: DetalheHomologacao;
   cad: FornecedorCadastro | null;
@@ -1415,6 +1457,8 @@ function AbaObras({
   aoEncerrar: (id: string) => void;
   aoRecusar: (p: PedidoObra) => void;
   aoErro: (m: string) => void;
+  aoPausar: (obra: string | null) => void;
+  aoReativar: (obra: string) => void;
 }) {
   const pendentes = pedidos.filter((p) => p.situacao === 'pendente');
   const respondidos = pedidos.filter((p) => p.situacao !== 'pendente').slice(0, 10);
@@ -1494,7 +1538,12 @@ function AbaObras({
       </section>
 
       <section className="ficha-cartao ficha-cartao-tabela">
-        <h2 className="ficha-cartao-titulo">Obras em que atua</h2>
+        <div className="barra-lista">
+          <h2 className="ficha-cartao-titulo">Obras em que atua</h2>
+          {d.obras_ativas.filter((o) => !o.pausa).length > 1 && (
+            <button type="button" className="botao botao-secundario botao-pequeno" onClick={() => aoPausar(null)}>Sem atuação em várias obras</button>
+          )}
+        </div>
         {d.obras_ativas.length === 0 ? (
           <p className="dica">{d.obras_previstas.length ? `Nenhuma ainda. Previstas na homologação: ${d.obras_previstas.map((o) => o.nome).join(', ')}.` : 'Nenhuma obra ativa.'}</p>
         ) : (
@@ -1504,7 +1553,8 @@ function AbaObras({
                 <tr>
                   <th scope="col">Obra</th>
                   <th scope="col">Contrato</th>
-                  <th scope="col"><span className="sr">Abrir</span></th>
+                  <th scope="col">Atuação</th>
+                  <th scope="col"><span className="sr">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -1516,7 +1566,27 @@ function AbaObras({
                       <td className="num" data-rotulo="Contrato">
                         {c ? `${c.numero}, até ${data(c.termino)}` : o.numero_contrato ? o.numero_contrato : <span className="texto-alerta">Sem contrato registrado</span>}
                       </td>
-                      <td className="acoes"><Link className="botao botao-secundario botao-pequeno" to={`/painel-obra?obra=${o.id}`}>Painel da obra</Link></td>
+                      <td className="col-inteira" data-rotulo="Atuação">
+                        {o.pausa ? (
+                          <>
+                            <span className="selo selo-pausa">Sem atuação desde {data(o.pausa.inicio)}</span>
+                            <small className="sub">
+                              {o.pausa.volta_prevista ? `Volta prevista ${data(o.pausa.volta_prevista)}. ` : ''}
+                              {o.pausa.motivo}
+                            </small>
+                          </>
+                        ) : (
+                          'Atuando'
+                        )}
+                      </td>
+                      <td className="acoes">
+                        {o.pausa ? (
+                          <button type="button" className="botao botao-pequeno" onClick={() => aoReativar(o.id)}>Reativar</button>
+                        ) : (
+                          <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => aoPausar(o.id)}>Sem atuação</button>
+                        )}
+                        <Link className="botao botao-secundario botao-pequeno" to={`/painel-obra?obra=${o.id}`}>Painel da obra</Link>
+                      </td>
                     </tr>
                   );
                 })}

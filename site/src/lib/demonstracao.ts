@@ -314,7 +314,10 @@ function detalheDe(id: unknown) {
     liberado_em: e.portal_liberado_em, email: e.email_acesso, dados: dadosCadastro, qualificacao: homologada ? { documentos: 'sim', missao: 'sim', certificacao: 'na' } : null,
     comentarios: null, responsavel: homologada ? 'Responsável Exemplo' : null, motivo: null, convidada_em: homologada ? dias(-250) : null, enviada_em: homologada ? dias(-240) : null,
     decidida_em: homologada ? dias(-230) : null, decidida_por: homologada ? 'Suprimentos Exemplo' : null, obras_previstas: [], documentos, contratos,
-    obras_ativas: e.obras.map((o) => ({ id: o, nome: nomeObra(o), numero_contrato: contratos[0]?.numero ?? null })),
+    obras_ativas: e.obras.map((o, i) => ({
+      id: o, nome: nomeObra(o), numero_contrato: contratos[0]?.numero ?? null,
+      pausa: e.id === E1 && i === 1 ? { id: 'pausa-1', inicio: dias(-75), volta_prevista: dias(10), motivo: 'Rede elétrica concluída. Volta na etapa de iluminação pública.', por: 'Suprimentos Exemplo', em: quando(-75) } : null,
+    })),
   };
 }
 function historicoDe(id: unknown) {
@@ -354,6 +357,10 @@ function notificacoesDe(modo: ModoDemo) {
       n('hom-1', 'homologacao', 'suprimentos', 'Homologação enviada para análise', 6, { empresa_id: E4, empresa: 'HIDRÁULICA NOVA LTDA', detalhe: '1 documento para conferir; PGR e PCMSO aguardando o administrativo.' }),
       n('ctr-1', 'registrar_contrato', 'suprimentos', 'Homologado e sem contrato registrado', 0, {
         empresa_id: 'd1000000-0000-4000-8000-000000000005', empresa: 'ARTEFATOS EXEMPLO LTDA', detalhe: 'Sem o contrato, o administrativo não consegue liberar o portal.', extra: { codigo_bp: null, obras_ids: [] },
+      }),
+      n('volta-1', 'volta_prevista', 'suprimentos', 'Previsão de volta chegou: confirme se o fornecedor voltou à obra', 0, {
+        empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O2), comigo: true,
+        detalhe: 'Sem atuação desde ' + dias(-75).split('-').reverse().join('/') + '. Para reativar: cadastro revisado e contrato novo da obra.',
       }),
       n('lib-1', 'liberar_portal', 'admin', 'Homologado e com contrato: falta liberar o portal', 1, {
         empresa_id: 'd1000000-0000-4000-8000-000000000006', empresa: 'ESQUADRIAS MODELO LTDA', obra: nomeObra(O1), detalhe: 'Contrato 052/2026 registrado pelo Suprimentos.',

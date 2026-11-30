@@ -3466,3 +3466,13 @@ button.celula:hover {
 .cores-etiqueta { display: flex; flex-wrap: wrap; gap: 6px; }
 .cores-etiqueta .etiqueta { cursor: pointer; font: inherit; font-size: 0.75rem; font-weight: 600; }
 .cores-etiqueta .etiqueta[aria-pressed='true'] { outline: 2px solid var(--petroleo); outline-offset: 1px; }
+
+/* Sem atuação na obra (pausa do fornecedor) */
+.selo-pausa { background: #eef1f6; color: var(--suave); }
+.passos-reativar { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .75rem; }
+.passos-reativar > li { border: 1px solid var(--linha); border-radius: 8px; padding: .75rem 1rem; display: grid; gap: .35rem; }
+.passos-reativar > li.feito { border-color: #9fd3b5; background: #f1faf4; }
+
+@media (max-width: 760px) {
+  .tabela .col-inteira { grid-column: 1 / -1; min-width: 0; }
+}
