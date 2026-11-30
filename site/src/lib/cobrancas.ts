@@ -214,14 +214,27 @@ type Base = {
   assinatura: Assinatura;
   regras: Regras;
   modelos: Map<TipoModelo, Modelo>;
+  pausas: Pausa[];
+  alocacoesMedicao: AlocacaoResumo[]; // com as obras pausadas: a pausa é conferida mês a mês (pausadaNoMes)
 };
+
+// Sem atuação na obra: de quando até quando (reativada_em) o fornecedor esteve pausado numa obra.
+type Pausa = { empresa_id: string; obra_id: string; inicio: string; reativada_em: string | null };
+
+// A medição do mês só é esperada se a obra não estava pausada para o fornecedor naquele mês.
+// Pausa a partir do mês do início; volta a contar a partir do mês da reativação.
+function pausadaNoMes(base: Base, empresaId: string, obraId: string, competencia: string): boolean {
+  return base.pausas.some(
+    (p) => p.empresa_id === empresaId && p.obra_id === obraId && competencia >= `${p.inicio.slice(0, 7)}-01` && (!p.reativada_em || competencia < `${p.reativada_em.slice(0, 7)}-01`),
+  );
+}
 
 const CAMPOS_PEND = 'alocacao_id, colaborador_id, empresa_id, tipo_codigo, documento, grupo, vencimento, dias_para_vencer, status_envio_aberto, motivo_devolucao, situacao';
 
 type Devolvido = { empresa_id: string; colaborador_id: string | null; tipo_codigo: string; analisado_em: string | null };
 
 async function lerBase(competencias: string[], regras: Regras): Promise<Base> {
-  const [medicoes, tipos, alocacoes, pendencias, empresas, obras, feitas, criadas, devolvidos, parametros, modelos] = await Promise.all([
+  const [medicoes, tipos, alocacoes, pendencias, empresas, obras, feitas, criadas, devolvidos, parametros, modelos, pausas] = await Promise.all([
     lerTodasMedicoes(),
     lerTiposMedicao(),
     lerAlocacoes(),
@@ -248,13 +261,19 @@ async function lerBase(competencias: string[], regras: Regras): Promise<Base> {
     ),
     supabase.from('parametros').select('chave, valor').in('chave', ['cobranca_setor', 'cobranca_contato']),
     lerModelos(),
+    lerTudo<Pausa>((i, f) =>
+      supabase.from('pausas_obra').select('empresa_id, obra_id, inicio, reativada_em').order('id').range(i, f) as unknown as PromiseLike<{ data: Pausa[] | null; error: unknown }>,
+    ),
   ]);
   // Obra encerrada sai das cobranças (medição, retenção e documentos).
   const encerradas = new Set(obras.filter((o) => o.situacao === 'encerrada').map((o) => o.id));
   // Fornecedor inativo (não trabalha mais com a Emais) também sai.
   const inativas = new Set(empresas.filter((e) => e.ativa === false).map((e) => e.id));
   const medicoesValidas = medicoes.filter((m) => !(m.obra_id && encerradas.has(m.obra_id)) && !inativas.has(m.empresa_id));
-  const alocacoesValidas = alocacoes.filter((a) => !encerradas.has(a.obra_id) && !inativas.has(a.empresa_id));
+  // Obra em que o fornecedor está sem atuação agora: sem aviso de documento e sem cobrança da integração.
+  const pausadas = new Set(pausas.filter((p) => !p.reativada_em).map((p) => `${p.empresa_id}|${p.obra_id}`));
+  const alocacoesMedicao = alocacoes.filter((a) => !encerradas.has(a.obra_id) && !inativas.has(a.empresa_id));
+  const alocacoesValidas = alocacoesMedicao.filter((a) => !pausadas.has(`${a.empresa_id}|${a.obra_id}`));
   const ids = medicoesValidas.filter((m) => competencias.includes(m.competencia) && m.status !== 'aprovada').map((m) => m.id);
   const itens: ItemMed[] = [];
   for (let i = 0; i < ids.length; i += 150) {
@@ -283,6 +302,8 @@ async function lerBase(competencias: string[], regras: Regras): Promise<Base> {
     assinatura: { setor: param.get('cobranca_setor') ?? 'Gente e Gestão', contato: param.get('cobranca_contato') ?? '' },
     regras,
     modelos: new Map(modelos.map((m) => [m.tipo, m])),
+    pausas,
+    alocacoesMedicao,
   };
 }
 
@@ -312,11 +333,11 @@ function esperadas(base: Base, competencia: string): Esperada[] {
   const vistos = new Set<string>();
   // Quem não entrega o mensal trabalhista pelo tipo (serviço técnico, locação sem operador, material) só entra se já tiver medição aberta.
   const semMensal = new Set(base.empresas.filter((e) => e.exige_mensal === false).map((e) => e.id));
-  base.alocacoes
+  base.alocacoesMedicao
     .filter((a) => a.status === 'liberado' && !semMensal.has(a.empresa_id))
     .forEach((a) => {
       const k = `${a.empresa_id}|${a.obra_id}`;
-      if (tem.has(k) || vistos.has(k)) return;
+      if (tem.has(k) || vistos.has(k) || pausadaNoMes(base, a.empresa_id, a.obra_id, competencia)) return;
       vistos.add(k);
       lista.push({ empresa_id: a.empresa_id, empresa: a.empresa, obra_id: a.obra_id, obra: a.obra, medicao: null });
     });

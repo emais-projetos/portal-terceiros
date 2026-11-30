@@ -494,6 +494,8 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
       base(12, 'MI ALVENARIA LTDA', 'homologada', -50, { homologada_em: d(-18), eventos: [ev('homologacao_enviada', -40), ev('homologacao_devolvida', -35, 'CRF do FGTS vencida'), ev('homologacao_enviada', -25), ev('homologada', -18)], documentos_devolvidos: [{ documento: 'CRF: certidão de regularidade do FGTS', motivo: 'Vencida', em: d(-35) }] }),
     ];
   },
+  medicoes_em_aberto_fornecedor: (_m, a) =>
+    vMedicoes.filter((x) => x.empresa_id === a.p_empresa && x.status !== 'aprovada').map((x) => ({ id: x.id, obra_id: x.obra_id, obra: x.obra, competencia: x.competencia, status: x.status, em_atraso: x.em_atraso })),
   lista_etiquetas_fornecedor: () => [
     { codigo: 'em_avaliacao', nome: 'Em avaliação', cor: 'azul', fornecedores: 1 },
     { codigo: 'preferencial', nome: 'Preferencial', cor: 'verde', fornecedores: 1 },

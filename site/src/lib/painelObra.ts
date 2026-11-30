@@ -28,6 +28,7 @@ export type ColaboradorObra = {
   bloqueio_motivo?: string | null;
   mensal?: boolean; // falso: o tipo do fornecedor não entrega o mensal trabalhista
   fornecedor_bloqueado?: boolean; // bloqueado pelo Suprimentos (só a Emais vê)
+  sem_atuacao_desde?: string | null; // fornecedor sem atuação nesta obra (pausa): nada é cobrado
   fornecedor_bloqueio_motivo?: string | null;
   pendencias: PendenciaDoc[];
   a_vencer: { documento: string; grupo?: 'empresa' | 'colaborador' | 'obra'; vencimento: string }[];

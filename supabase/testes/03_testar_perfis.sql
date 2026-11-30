@@ -1309,6 +1309,51 @@ select reprovar_homologacao(:'ER', 'Sem capacidade técnica');
 select teste.sair();
 select teste.igual('Reprovação: situação e e-mail', format($q$select 1 from empresas e join envios_fila f on f.empresa_id = e.id where e.id = %L and e.homologacao = 'reprovada' and f.tipo = 'homologacao_reprovada' and f.para = 'rep@x.com'$q$, :'ER'), 1);
 
+-- Sem atuação na obra: pausa por obra, dispensa as medições escolhidas e volta só com contrato novo.
+insert into medicoes (empresa_id, obra_id, competencia, prazo) values (:E1, :O1, '2025-06-01', '2025-07-25') returning id as "MD" \gset
+insert into medicoes (empresa_id, obra_id, competencia, prazo) values (:E1, :O2, '2025-06-01', '2025-07-25') returning id as "MD2" \gset
+select teste.entrar(:S1);
+select teste.igual('Sem atuação: Suprimentos vê as medições em aberto', format($q$select 1 from jsonb_array_elements(medicoes_em_aberto_fornecedor(%L)) x where x->>'id' = %L$q$, :E1, :'MD'), 1);
+select teste.bloqueado('Sem atuação: sem obra', format($q$select pausar_atuacao_obra(%L, '{}', current_date, null, 'Etapa concluída', '{}')$q$, :E1));
+select teste.bloqueado('Sem atuação: sem motivo', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date, null, 'ab', '{}')$q$, :E1, :O1));
+select teste.bloqueado('Sem atuação: obra em que não atua', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date, null, 'Etapa concluída', '{}')$q$, :E1, :O2));
+select teste.bloqueado('Sem atuação: volta antes do início', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date, current_date - 1, 'Etapa concluída', '{}')$q$, :E1, :O1));
+select teste.bloqueado('Sem atuação: medição de outra obra', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date - 40, null, 'Etapa concluída', array[%L]::uuid[])$q$, :E1, :O1, :'MD2'));
+select teste.igual('Sem atuação: pausa e dispensa a medição', format($q$select 1 where pausar_atuacao_obra(%L, array[%L]::uuid[], current_date - 40, current_date - 1, 'Etapa concluída', array[%L]::uuid[]) = 1$q$, :E1, :O1, :'MD'), 1);
+select teste.bloqueado('Sem atuação: não pausa de novo', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date, null, 'Etapa concluída', '{}')$q$, :E1, :O1));
+select teste.igual('Sem atuação: ficha mostra a pausa', format($q$select 1 from jsonb_array_elements(detalhe_homologacao(%L)->'obras_ativas') x where x->>'id' = %L and x->'pausa'->>'motivo' = 'Etapa concluída'$q$, :E1, :O1), 1);
+select teste.igual('Sem atuação: previsão de volta nas notificações', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'volta_prevista' and x->>'empresa_id' = %L$q$, :E1), 1);
+select teste.igual('Sem atuação: painel da obra mostra a data', format($q$select 1 where exists (select 1 from jsonb_array_elements(painel_obra(%L)->'colaboradores') x where x->>'empresa_id' = %L and x->>'sem_atuacao_desde' is not null)$q$, :O1, :E1), 1);
+select pausas_obra.id as "PZ" from pausas_obra where empresa_id = :E1 and obra_id = :O1 and reativada_em is null \gset
+select teste.sair();
+select teste.igual('Sem atuação: medição dispensada com o motivo', format($q$select 1 from medicoes where id = %L and status = 'aprovada' and motivo_dispensa = 'Sem atuação na obra'$q$, :'MD'), 1);
+select teste.entrar(:F1);
+select teste.igual('Sem atuação: fornecedor vê a própria pausa', format($q$select 1 from pausas_obra where empresa_id = %L$q$, :E1), 1);
+select teste.igual('Sem atuação: fornecedor não lista medições pela gestão', format($q$select jsonb_array_elements(medicoes_em_aberto_fornecedor(%L))$q$, :E1), 0);
+select teste.bloqueado('Sem atuação: fornecedor não pausa', format($q$select pausar_atuacao_obra(%L, array[%L]::uuid[], current_date, null, 'Etapa concluída', '{}')$q$, :E1, :O1));
+select teste.bloqueado('Sem atuação: fornecedor não reativa', format($q$select reativar_atuacao_obra(%L, null)$q$, :'PZ'));
+select teste.bloqueado('Sem atuação: fornecedor não grava direto', format($q$update pausas_obra set reativada_em = now() where id = %L$q$, :'PZ'));
+select teste.sair();
+select teste.entrar(:T1);
+select teste.igual('Sem atuação: TST não lê a tabela', $q$select 1 from pausas_obra$q$, 0);
+select teste.bloqueado('Sem atuação: TST não reativa', format($q$select reativar_atuacao_obra(%L, null)$q$, :'PZ'));
+select teste.sair();
+select teste.entrar(:S1);
+select teste.bloqueado('Sem atuação: volta sem contrato', format($q$select reativar_atuacao_obra(%L, null)$q$, :'PZ'));
+select teste.bloqueado('Sem atuação: contrato de outra obra', format($q$select reativar_atuacao_obra(%L, %L)$q$, :'PZ', :'CT2'));
+select registrar_contrato(:E1, 'CT-81', 'BP-77', current_date - 60, current_date + 200, :E1 || '/contratos/3/c.pdf', 'c.pdf', array[:O1]::uuid[]) as "CT3" \gset
+select teste.bloqueado('Sem atuação: contrato anterior à pausa', format($q$select reativar_atuacao_obra(%L, %L)$q$, :'PZ', :'CT3'));
+select registrar_contrato(:E1, 'CT-82', 'BP-77', current_date, current_date + 200, :E1 || '/contratos/4/c.pdf', 'c.pdf', array[:O1]::uuid[]) as "CT4" \gset
+select reativar_atuacao_obra(:'PZ', :'CT4');
+select teste.igual('Sem atuação: ficha sem pausa depois da volta', format($q$select 1 from jsonb_array_elements(detalhe_homologacao(%L)->'obras_ativas') x where x->>'id' = %L and x->'pausa' = 'null'::jsonb$q$, :E1, :O1), 1);
+select teste.igual('Sem atuação: aviso de volta sai das notificações', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'volta_prevista' and x->>'empresa_id' = %L$q$, :E1), 0);
+select teste.igual('Sem atuação: histórico da ficha', format($q$select 1 from jsonb_array_elements(historico_fornecedor(%L)) x where x->>'acao' in ('atuacao_pausada', 'atuacao_reativada')$q$, :E1), 2);
+select teste.sair();
+delete from pausas_obra where empresa_id = :E1;
+delete from eventos where registro_id in (:'MD', :'MD2');
+delete from medicoes where id in (:'MD', :'MD2');
+update empresas_obras set numero_contrato = 'CT-1' where empresa_id = :E1 and obra_id = :O1;
+
 -- Limpeza
 delete from pedidos_obra where obra_id = :O9;
 delete from arquivos where documento_id in (select id from documentos where empresa_id = :'EH');

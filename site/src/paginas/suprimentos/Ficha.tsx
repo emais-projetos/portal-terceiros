@@ -96,6 +96,8 @@ function textoEvento(e: EventoFornecedor, nomeObra: (id: string) => string, nome
     }
     case 'categorias_alteradas': return 'Categorias de serviço alteradas';
     case 'etiquetas_alteradas': return 'Etiquetas alteradas';
+    case 'atuacao_pausada': return `Sem atuação em ${t('obra')} desde ${data(t('inicio'))}${t('volta_prevista') ? `, volta prevista ${data(t('volta_prevista'))}` : ''}: ${t('motivo')}`;
+    case 'atuacao_reativada': return `Reativado em ${t('obra')} com o contrato ${t('contrato')}`;
     case 'tipos_fornecedor_alterados': return 'Tipo de fornecedor alterado';
     case 'situacao_fornecedor_alterada': return `Situação de ${sit('de')} para ${sit('para')}${t('motivo') ? `: ${t('motivo')}` : ''}`;
     case 'homologacao_cadastrada': return 'Cadastrado para homologação';

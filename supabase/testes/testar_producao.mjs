@@ -83,7 +83,7 @@ const TABELAS = [
   'medicoes_colaboradores', 'medicoes_itens', 'mensagens', 'modelos_documento', 'modelos_email', 'modelos_email_revisoes',
   'obras', 'parametros', 'parametros_historico', 'pedidos_obra', 'seg_alojamentos', 'seg_fichas_maquina',
   'seg_locadoras', 'seg_maquinas', 'seg_modelos', 'seg_modelos_revisoes', 'seg_nao_conformidades', 'seg_termos_alojamento', 'seg_vistorias',
-  'tipos_documento', 'tipos_documento_historico', 'tipos_fornecedor', 'categorias_servico', 'etiquetas_fornecedor', 'empresas_etiquetas', 'consultas_receita',
+  'tipos_documento', 'tipos_documento_historico', 'tipos_fornecedor', 'categorias_servico', 'etiquetas_fornecedor', 'empresas_etiquetas', 'pausas_obra', 'consultas_receita',
   'tipos_medicao', 'tst_obras', 'usuarios', 'usuarios_empresas', 'visualizacoes', 'v_alocacoes_resumo', 'v_documentos_atuais',
   'v_documentos_em_aberto', 'v_exigencias', 'v_medicoes', 'v_pendencias', 'v_rescisao',
 ];
@@ -222,6 +222,9 @@ const FUNCOES = {
   remover_etiqueta_fornecedor: 'p_codigo text',
   lista_etiquetas_fornecedor: '',
   definir_etiquetas_fornecedor: 'p_empresa uuid, p_etiquetas text[]',
+  medicoes_em_aberto_fornecedor: 'p_empresa uuid',
+  pausar_atuacao_obra: 'p_empresa uuid, p_obras uuid[], p_inicio date, p_volta_prevista date, p_motivo text, p_dispensar uuid[]',
+  reativar_atuacao_obra: 'p_pausa uuid, p_contrato uuid',
 };
 // Valores inofensivos: ids que não existem, datas antigas. Só serviriam para mostrar se a função roda sem login.
 function valor(tipo) {

@@ -273,6 +273,15 @@ export function farolDaEmpresa(empresaId: string, empresa: string, colabs: Colab
   const temLiberado = colabs.some((c) => c.status === 'liberado' && c.mensal !== false);
   const m = medicao(medicoes, temLiberado, hoje, semMensal);
   const bloqueio = colabs.find((c) => c.fornecedor_bloqueado);
+  // Sem atuação na obra: nada é cobrado (medição, documentos, integração) até a Emais reativar.
+  const pausa = colabs.find((c) => c.sem_atuacao_desde)?.sem_atuacao_desde;
+  if (pausa && !bloqueio) {
+    const frente = { cor: 'cinza' as Cor, itens: [`Sem atuação desde ${data(pausa)}: sem cobrança neste período.`] };
+    return {
+      empresaId, empresa, geral: 'cinza', manchete: `Sem atuação nesta obra desde ${data(pausa)}. Para voltar, a Emais reativa com o contrato novo`,
+      doc: frente, int: frente, med: frente, tarefas: [], aguardandoTst: 0, retidas: [],
+    };
+  }
   const geral = bloqueio ? 'vermelho' : pior(d.frente.cor, i.frente.cor, m.frente.cor);
 
   // Manchete: primeiro o que bloqueia, depois o que está pendente.

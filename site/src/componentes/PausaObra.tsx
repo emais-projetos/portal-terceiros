@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Dialogo } from './Dialogo';
 import { supabase, mensagemDeErro } from '../lib/supabase';
+
+type MedicaoAberta = { id: string; obra_id: string; obra: string; competencia: string; status: string; em_atraso: boolean };
 import { data, hojeIso } from '../lib/formato';
-import { mesCurto, type Medicao } from '../lib/medicao';
+import { mesCurto } from '../lib/medicao';
 import { pausarAtuacao, reativarAtuacao, type PausaObra } from '../lib/pausas';
 import type { ContratoFornecedor } from '../lib/homologacao';
 
@@ -30,7 +32,7 @@ export function PausarAtuacao({ aberto, empresaId, empresaNome, obras, obraInici
   const [inicio, setInicio] = useState(hojeIso());
   const [volta, setVolta] = useState('');
   const [motivo, setMotivo] = useState('');
-  const [medicoes, setMedicoes] = useState<Medicao[]>([]);
+  const [medicoes, setMedicoes] = useState<MedicaoAberta[]>([]);
   const [dispensar, setDispensar] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -42,16 +44,15 @@ export function PausarAtuacao({ aberto, empresaId, empresaNome, obras, obraInici
     setVolta('');
     setMotivo('');
     setErro(null);
-    supabase
-      .from('v_medicoes')
-      .select('*')
-      .eq('empresa_id', empresaId)
-      .then(({ data: d }) => setMedicoes(((d ?? []) as Medicao[]).filter((m) => m.status !== 'aprovada' && !m.dispensada_em)));
+    supabase.rpc('medicoes_em_aberto_fornecedor', { p_empresa: empresaId }).then(({ data: d, error }) => {
+      if (error) setErro(mensagemDeErro(error));
+      else setMedicoes((d ?? []) as MedicaoAberta[]);
+    });
   }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Medições em aberto das obras marcadas, a partir do mês do início da pausa (e as anteriores, que podem ter ficado sem atuação também).
   const doPeriodo = useMemo(
-    () => medicoes.filter((m) => m.obra_id && marcadas.includes(m.obra_id)).sort((a, b) => (a.competencia < b.competencia ? -1 : 1)),
+    () => medicoes.filter((m) => marcadas.includes(m.obra_id)),
     [medicoes, marcadas],
   );
   const mesInicio = inicio.slice(0, 7) + '-01';
