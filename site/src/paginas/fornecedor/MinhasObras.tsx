@@ -57,7 +57,7 @@ export function MinhasObras() {
   return (
     <Pagina
       titulo="Suas obras"
-      apoio={`Situação da sua empresa em cada obra da Emais em ${data(hojeIso())}. Clique na obra para ver o que fazer.`}
+      apoio={`Sua empresa em cada obra em ${data(hojeIso())}. Clique na obra para ver o que fazer.`}
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {!linhas && !erro && <Carregando />}

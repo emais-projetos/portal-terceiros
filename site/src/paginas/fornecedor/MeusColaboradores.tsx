@@ -594,8 +594,7 @@ function DetalheColaborador({
                 </ul>
               )}
               <p className="dica">
-                Se uma NR obrigatória pela função não se aplica ao serviço, abra a NR e marque a dispensa com a justificativa. Os documentos da empresa
-                (cartão CNPJ, PGR, PCMSO e outros) ficam em Documentos da empresa.
+                NR que não se aplica ao serviço: abra a NR e marque a dispensa com justificativa. PGR e PCMSO ficam em Documentos da empresa.
               </p>
 
               <div className="zona-final">

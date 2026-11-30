@@ -506,8 +506,7 @@ export function Detalhe({ ehAdmin, alocacao, aoFechar, aoMudar }: { ehAdmin: boo
                   />
                 </label>
                 <p className="dica">
-                  Prazo para regularizar: 7 dias, até <strong>{data(somarDias(hojeIso(), 7))}</strong>. O TST também confirma a liberação com pendência.
-                  O fornecedor vê o prazo em "O que falta". Vencido o prazo sem regularizar, o colaborador volta para pendente do fornecedor.
+                  Prazo para regularizar: 7 dias, até <strong>{data(somarDias(hojeIso(), 7))}</strong>. O TST também confirma. Vencido o prazo, o colaborador volta para pendente.
                 </p>
                 <div className="linha-botoes">
                   <button className="botao" type="submit" disabled={!obsPendencia.trim() || ocupado}>Aprovar com pendência e enviar ao TST</button>
@@ -635,7 +634,7 @@ export function Detalhe({ ehAdmin, alocacao, aoFechar, aoMudar }: { ehAdmin: boo
           </div>
         )}
         {ehAdmin && alocacao.status === 'em_analise' && travas.length > 0 && (
-          <p className="dica">Para aprovar, todos os documentos impeditivos precisam estar aprovados e em dia. Faltam {travas.length}. Se a engenharia pediu, use "Liberar com pendência" acima.</p>
+          <p className="dica">Para aprovar, os documentos impeditivos precisam estar aprovados e em dia. Faltam {travas.length}. Se a engenharia pediu, use "Liberar com pendência" acima.</p>
         )}
 
         {ehAdmin && colab && editando && (

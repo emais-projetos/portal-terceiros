@@ -47,7 +47,7 @@ export function Homologacoes() {
   return (
     <Pagina
       titulo="Homologação"
-      apoio="Fornecedores de serviço novos: convite, conferência dos dados e documentos do F.31 e o parecer do Suprimentos. Depois de homologado, registre o contrato em Fornecedores."
+      apoio="Convite, conferência do F.31 e parecer dos fornecedores novos."
       acoes={<button type="button" className="botao" onClick={() => setNovo(true)}>Novo fornecedor</button>}
       abas={
         <nav className="abas abas-botoes" aria-label="Homologação">

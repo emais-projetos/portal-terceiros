@@ -214,7 +214,7 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
   return (
     <Pagina
       titulo="Medição mensal"
-      apoio="Conferência dos documentos do F.48 que os fornecedores enviam todo mês, por obra. Entrega até o dia 25 do mês seguinte ao trabalhado."
+      apoio="Conferência do F.48 enviado por obra, até o dia 25 do mês seguinte ao trabalhado."
       acoes={
         <button type="button" className="botao botao-secundario" onClick={() => setRetencao(true)} disabled={carregando || competencia === TODOS}>
           Aviso de retenção
@@ -349,8 +349,7 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
           {filtro === 'nao_iniciadas' && (
             <section className="bloco">
               <p className="apoio">
-                Empresas com colaboradores liberados na obra que ainda não começaram a medição de {mesPorExtenso(competencia)}. Se a empresa não
-                atuou na obra no mês, use Dispensar e escreva o motivo: a pendência sai da cobrança e da retenção.
+                Empresas com liberados na obra que não começaram a medição de {mesPorExtenso(competencia)}. Se não atuou no mês, use Dispensar com o motivo.
               </p>
               {naoIniciadasVisiveis.length > 0 && (
                 <div className="barra-lista">
@@ -989,7 +988,7 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
           <p className="apoio">
             {emAnalise > 0
               ? `Faltam ${emAnalise} ${emAnalise === 1 ? 'item' : 'itens'} para conferir antes de concluir.`
-              : 'Ao concluir, a medição fica aprovada se não houver item faltando nem colaborador pendente. Se houver, ela volta para o fornecedor.'}
+              : 'Ao concluir, aprova se nada faltar; se faltar, volta para o fornecedor.'}
           </p>
           <div className="linha-botoes">
             <button

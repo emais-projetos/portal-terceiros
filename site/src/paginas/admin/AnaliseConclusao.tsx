@@ -24,8 +24,7 @@ export function AnalisesParaConcluir({ lista, aoConcluir }: { lista: ParaConclui
         </h2>
       </div>
       <p className="dica">
-        {lista.length === 1 ? '1 empresa tem' : `${lista.length} empresas têm`} documento analisado que o fornecedor ainda não recebeu por e-mail. Ao terminar o
-        lote da empresa, clique em Concluir análise: sai um e-mail só, com o que precisa corrigir e o que foi aprovado.
+        {lista.length === 1 ? '1 empresa tem' : `${lista.length} empresas têm`} documento analisado que o fornecedor ainda não recebeu. Ao terminar a empresa, clique em Concluir análise: sai um e-mail só.
       </p>
       <ul className="lista-concluir">
         {lista.map((p) => (

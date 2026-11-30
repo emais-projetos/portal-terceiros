@@ -48,7 +48,7 @@ export function Homologacao() {
   return (
     <Pagina
       titulo="Homologação"
-      apoio="Cadastro da sua empresa como fornecedor de serviços da Emais. O Suprimentos confere os dados e os documentos e libera a próxima etapa."
+      apoio="Cadastro da sua empresa como fornecedor. O Suprimentos confere e libera a próxima etapa."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
@@ -255,7 +255,7 @@ function FormularioHomologacao({ h, tipos, campos, aoMudar, aoErro }: {
         {campoCategorias && (
           <fieldset className="campo-grupo">
             <legend>{campoCategorias.rotulo}{campoCategorias.obrigatorio ? ' *' : ''}</legend>
-            <p className="dica">Marque todos os serviços que a empresa presta. É por aqui que o Suprimentos encontra a empresa quando precisa do serviço.</p>
+            <p className="dica">Marque todos os serviços que a empresa presta. O Suprimentos busca fornecedores por aqui.</p>
             <div className="opcoes opcoes-colunas">
               {listaCategorias.map((c) => (
                 <label key={c.codigo} className="opcao">

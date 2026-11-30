@@ -41,7 +41,7 @@ export function AlojamentosFornecedor() {
   const abaixo = r ? comNota.filter((a) => (a.pct ?? 0) < r.meta).length : 0;
 
   return (
-    <Pagina titulo="Alojamentos" apoio="Conformidade dos alojamentos sob responsabilidade da sua empresa e os itens que a Segurança do Trabalho pediu para corrigir.">
+    <Pagina titulo="Alojamentos" apoio="Conformidade dos seus alojamentos e o que a Segurança do Trabalho pediu para corrigir.">
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       {!r && !erro && <Carregando />}

@@ -30,7 +30,7 @@ export function Configuracao() {
   return (
     <Pagina
       titulo="Configuração"
-      apoio="O que o fornecedor precisa preencher e enviar na homologação, os tipos de fornecedor com os documentos de cada um, as categorias de serviço e os textos dos e-mails da homologação."
+      apoio="Formulário da homologação, tipos de fornecedor, categorias de serviço e e-mails."
       abas={
         <nav className="abas abas-botoes" aria-label="Configuração">
           {ABAS.map(([a, nome]) => (
@@ -158,7 +158,7 @@ function FormularioHomologacao() {
       <section className="bloco">
         <h2 className="bloco-titulo">Dados do F.31</h2>
         <p className="apoio">
-          Marque o que o fornecedor é obrigado a preencher antes de enviar a homologação. Os campos sem marcação continuam no formulário, mas podem ficar em branco.
+          Marque o que é obrigatório para enviar a homologação. O resto pode ficar em branco.
         </p>
         <div className="grade-2">
           {secoes.map(([secao, lista]) => (
@@ -202,9 +202,7 @@ function FormularioHomologacao() {
       <section className="bloco">
         <h2 className="bloco-titulo">Documentos</h2>
         <p className="apoio">
-          Obrigatório: sem ele o fornecedor não consegue enviar a homologação. Validade: dias a partir da data de emissão; em branco, o documento não vence.
-          A validade nova vale para os próximos envios; o vencimento dos documentos já enviados não muda.
-          Nas colunas dos tipos, marque para quem o documento é pedido: o fornecedor só vê os documentos do(s) tipo(s) dele.
+          Obrigatório: sem ele, não dá para enviar. Validade em dias da emissão (em branco, não vence). Nos tipos, marque para quem o documento é pedido.
         </p>
         <div className="filtros">
           <label className="campo">
@@ -549,8 +547,7 @@ function TiposFornecedorConfig() {
 
       <div className="barra-lista">
         <p className="apoio">
-          O tipo define o que o fornecedor faz no portal: se cadastra colaboradores para a integração e se entrega o mensal trabalhista.
-          Um fornecedor pode ter mais de um tipo; vale o que qualquer um deles pedir. Os documentos de cada tipo ficam em Formulário da homologação.
+          O tipo define se o fornecedor cadastra colaboradores e entrega o mensal trabalhista. Com mais de um tipo, vale o que qualquer um pedir.
         </p>
         <button type="button" className="botao" onClick={() => setEditando('novo')}>Incluir tipo</button>
       </div>
@@ -755,8 +752,7 @@ function CategoriasConfig() {
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       <div className="barra-lista">
         <p className="apoio">
-          O fornecedor marca as categorias dos serviços que presta no F.31, e o Suprimentos ajusta no cadastro. Elas viram o filtro de categoria na lista de fornecedores.
-          Renomear vale para todos que já estão na categoria.
+          O fornecedor marca as categorias no F.31 e o Suprimentos ajusta no cadastro. Renomear vale para todos.
         </p>
         <button type="button" className="botao" onClick={() => setEditando('nova')}>Incluir categoria</button>
       </div>

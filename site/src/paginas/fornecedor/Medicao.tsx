@@ -76,7 +76,7 @@ function ListaFornecedor({ aoAbrir }: { aoAbrir: (id: string) => void }) {
   return (
     <Pagina
       titulo="Mensal trabalhista"
-      apoio="Todo mês, envie os documentos do F.48 de cada obra para a Emais conferir os pagamentos dos seus colaboradores. A entrega é até o dia 25 do mês seguinte ao trabalhado."
+      apoio="Envie todo mês os documentos do F.48 de cada obra, até o dia 25 do mês seguinte ao trabalhado."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {(!empresas || !medicoes) && !erro && <Carregando />}

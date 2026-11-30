@@ -51,9 +51,7 @@ export function ExportacaoMensal() {
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       <h2 className="bloco-titulo">Exportação mensal</h2>
       <p className="apoio">
-        Baixa uma cópia completa do portal num ZIP: todas as tabelas em planilha (CSV, abre no Excel) e todos os arquivos que ainda estão
-        guardados (documentos, medição, fotos da segurança e listas de presença). Faça uma vez por mês e guarde na pasta restrita do SharePoint:
-        o arquivo tem CPF, documentos e assinaturas dos colaboradores.
+        Cópia do portal num ZIP, com as tabelas em CSV e os arquivos guardados. Faça uma vez por mês e guarde na pasta restrita do SharePoint: tem CPF, documentos e assinaturas.
       </p>
       {ultima !== undefined && (
         <div className={`aviso${atrasada ? ' aviso-alerta' : ''}`}>

@@ -670,7 +670,7 @@ function NovaEmpresa({
       <label className="campo">
         <span>E-mails a mais para as notificações (opcional)</span>
         <input inputMode="email" value={emailContato} onChange={(e) => setEmailContato(e.target.value)} autoComplete="off" placeholder="financeiro@empresa.com.br; rh@empresa.com.br" />
-        <small className="dica">As cobranças e avisos vão para o e-mail do acesso e também para estes. Separe por ponto e vírgula. O login continua sendo só o e-mail do acesso.</small>
+        <small className="dica">Recebem as cobranças e os avisos junto com o e-mail do acesso. Separe por ponto e vírgula.</small>
         {!emailOk && <small className="campo-erro">Há e-mail inválido.</small>}
       </label>
       <div className="campo">
@@ -833,8 +833,7 @@ function EditarAcesso({
           <fieldset className="campo-grupo">
             <legend>E-mails para as notificações</legend>
             <p className="dica">
-              Cobranças, avisos de vencimento e o resumo da análise de documentos vão para o e-mail do acesso e para os e-mails a mais de cada empresa.
-              O login no portal é só o e-mail do acesso.
+              Cobranças e avisos vão para o e-mail do acesso e para os e-mails a mais. O login é só o e-mail do acesso.
             </p>
             {emailsEmp.filter((e) => selEmpresas.includes(e.id)).map((e) => (
               <label key={e.id} className="campo">

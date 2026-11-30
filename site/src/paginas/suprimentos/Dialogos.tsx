@@ -182,8 +182,7 @@ export function NovoFornecedor({ aberto, aoFechar, aoCadastrar }: { aberto: bool
       ) : (
       <form className="formulario formulario-largo" onSubmit={enviar} noValidate>
         <p className="apoio">
-          O fornecedor recebe um e-mail com o endereço do portal. No primeiro acesso ele cria a senha com um código enviado para o mesmo e-mail,
-          preenche os dados do F.31 e envia os documentos.
+          O fornecedor recebe o endereço do portal por e-mail, cria a senha, preenche o F.31 e envia os documentos.
         </p>
         <div className="grade-2">
           <label className="campo">

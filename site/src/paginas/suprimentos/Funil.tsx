@@ -101,7 +101,7 @@ export function FunilHomologacao() {
   return (
     <Pagina
       titulo="Funil da homologação"
-      apoio="Do convite à liberação no portal: quantos estão em cada etapa, quanto tempo cada passagem leva, quem está parado e o que mais volta para correção. Tempos em dias úteis."
+      apoio="Quantos estão em cada etapa, quanto tempo leva e o que mais volta. Tempos em dias úteis."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
 

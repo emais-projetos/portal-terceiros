@@ -41,7 +41,7 @@ export function ObrasEContratos({ aberto, empresas, aoFechar, aoMudar }: { abert
         {!contratos && !erro && <Carregando />}
         {contratos && (
           <>
-            <p className="apoio">Obras em que a sua empresa atua e o contrato de cada uma. Para trabalhar em outra obra, peça o acesso abaixo: o Suprimentos da Emais registra o contrato e libera.</p>
+            <p className="apoio">Obras em que sua empresa atua e o contrato de cada uma. Para outra obra, peça o acesso abaixo.</p>
             {empresas.map((e) => (
               <section key={e.id}>
                 {empresas.length > 1 && <h3 className="detalhe-subtitulo">{e.razao_social}</h3>}

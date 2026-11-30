@@ -178,7 +178,7 @@ export function Integracao() {
   }
 
   return (
-    <Pagina titulo="Integração" apoio="Monte a turma com os liberados, baixe a lista de presença para as assinaturas e, depois, confirme quem participou.">
+    <Pagina titulo="Integração" apoio="Monte a turma, baixe a lista de presença e confirme quem participou.">
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       {!alocacoes && !erro && <Carregando />}
@@ -499,8 +499,7 @@ function ConfirmarPresenca({
     <Dialogo aberto titulo={`Presença na integração de ${data(turma.data)}`} aoFechar={aoFechar} largura="larga">
       <div className="formulario formulario-largo">
         <p className="apoio">
-          Passe o tablet ou o celular para cada participante assinar. Quem assinar fica marcado como presente. Quem assinou no papel,
-          marque à mão. Quem não for marcado é registrado como ausente e volta para a lista de quem precisa de integração.
+          Cada participante assina na tela e fica presente. Quem assinou no papel, marque à mão. Sem marca, fica ausente.
         </p>
         {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
         <ul className="lista-assinar">
@@ -560,8 +559,7 @@ function ConfirmarPresenca({
               Registrar a presença de <strong>{semAssinar.colaborador}</strong> sem assinatura, porque a pessoa não sabe escrever?
             </p>
             <p className="dica">
-              O portal gera um registro eletrônico no lugar da assinatura, com data, hora e código de verificação, e você fica como
-              responsável pelo registro. Na lista de presença sai "Não sabe assinar: registro eletrônico" com o código.
+              No lugar da assinatura, o portal registra data, hora e um código, com você como responsável.
             </p>
             <div className="linha-botoes">
               <button type="button" className="botao" onClick={() => registrarSem(semAssinar, true)}>Registrar presença sem assinatura</button>

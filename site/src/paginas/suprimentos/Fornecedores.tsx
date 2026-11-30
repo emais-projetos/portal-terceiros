@@ -129,7 +129,7 @@ export function Fornecedores() {
   return (
     <Pagina
       titulo="Fornecedores"
-      apoio="Todos os fornecedores do portal, acesso ao portal (login), o que falta regularizar (código BP e contrato de cada obra)."
+      apoio="Cadastro, acesso ao portal e o que falta regularizar (BP e contrato)."
       acoes={<button type="button" className="botao" onClick={() => setNovo(true)}>Novo fornecedor</button>}
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}

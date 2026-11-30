@@ -41,7 +41,7 @@ export function PendenciasEmais({ obraId, ehTst, aoMensagem }: { obraId: string;
         {vencidas > 0 && <span className="selo selo-erro">{vencidas} {vencidas === 1 ? 'vencida' : 'vencidas'}</span>}
       </div>
       <p className="dica">
-        Estrutura do alojamento da Emais e áreas comuns. A engenharia da obra conserta e responde com foto; o TST confere e aceita ou devolve.
+        Estrutura dos alojamentos da Emais. A engenharia conserta com foto e o TST aceita ou devolve.
       </p>
       {abertas.length > 0 ? (
         <ul className="lista-ncs">

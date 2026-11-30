@@ -211,7 +211,7 @@ export function Liberacao() {
   return (
     <Pagina
       titulo="Aviso de liberação"
-      apoio="Escolha a obra e o fornecedor, marque os liberados e clique em Enviar: o envio automático manda o e-mail ao fornecedor e ao TST da obra. O texto fica em Acessos > E-mails."
+      apoio="Escolha obra e fornecedor, marque os liberados e envie. O e-mail vai ao fornecedor e ao TST da obra."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}

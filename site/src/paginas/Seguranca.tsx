@@ -77,7 +77,7 @@ function SegurancaResumo() {
   }
 
   return (
-    <Pagina titulo="Segurança da obra" apoio="Pendências da Emais nos alojamentos para a engenharia corrigir, conformidade das inspeções e correções em aberto dos fornecedores.">
+    <Pagina titulo="Segurança da obra" apoio="Pendências da Emais nos alojamentos, conformidade das inspeções e correções dos fornecedores.">
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       {!obras && !erro && <Carregando />}

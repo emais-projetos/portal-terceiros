@@ -149,7 +149,7 @@ export function Notificacoes() {
   return (
     <Pagina
       titulo="Notificações"
-      apoio={perfil === 'admin' ? 'Tudo o que está esperando alguém: liberações, pedidos de obra e a Ajuda. Em Conversas da Ajuda você responde quem escreveu.' : 'Tudo o que está esperando alguém: liberações, pedidos de obra e mensagens da Ajuda. Primeiro o que é com você.'}
+      apoio={perfil === 'admin' ? 'O que está esperando alguém. Em Conversas da Ajuda você responde quem escreveu.' : 'O que está esperando alguém. Primeiro aparece o que é com você.'}
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}

@@ -146,8 +146,7 @@ function NovaSubcontratada({
     <Dialogo aberto={aberto} titulo="Inserir empresa subcontratada" aoFechar={aoFechar} largura="larga">
       <form className="formulario formulario-largo" onSubmit={enviar} noValidate>
         <p className="apoio">
-          A subcontratada fica no seu acesso: você envia os documentos dela e cadastra os colaboradores dela. Para liberar os colaboradores, o
-          contrato de serviço entre as partes é obrigatório.
+          Você envia os documentos e cadastra os colaboradores da subcontratada. Para liberar, o contrato entre as partes é obrigatório.
         </p>
         {empresas.length > 1 && (
           <label className="campo">

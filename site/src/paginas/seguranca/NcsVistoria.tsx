@@ -161,7 +161,7 @@ export function NcsVistoria({
 
       <Dialogo aberto={notificando} titulo="Enviar itens a corrigir" aoFechar={() => setNotificando(false)}>
         <div className="formulario formulario-largo">
-          <p className="dica">Fornecedor vê o item no portal (menu Alojamentos); o que é da Emais aparece para a engenharia da obra. Cada um responde com foto do que foi feito.</p>
+          <p className="dica">O fornecedor vê o item em Alojamentos; o da Emais vai para a engenharia. Cada um responde com foto.</p>
           <ul className="lista-marcar">
             {pendentes.map(({ it, i }) => (
               <li key={i}>

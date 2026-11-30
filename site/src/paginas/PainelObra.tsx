@@ -60,7 +60,7 @@ export function PainelObra() {
   return (
     <Pagina
       titulo={painel ? painel.obra : 'Painel da obra'}
-      apoio="Situação de cada empresa da obra em documentos, integração e medição, e dos alojamentos. Clique numa empresa para ver o que é cada pendência."
+      apoio="Documentos, integração e medição de cada empresa da obra. Clique na empresa para ver as pendências."
       acoes={
         obras && obras.length > 1 ? (
           <label className="campo">
@@ -253,8 +253,7 @@ function Conteudo({ painel }: { painel: Painel }) {
           </label>
         </div>
         <p className="dica">
-          Liberar: medição aprovada pela Emais. Reter: passou do dia 30 (ou da data combinada) sem aprovação. Aguardar: ainda no prazo, na tolerância ou em
-          conferência.
+          Liberar: medição aprovada. Reter: passou do dia 30 sem aprovação. Aguardar: no prazo ou em conferência.
         </p>
         <div className="tabela-rolagem">
           <table className="tabela tabela-lista">
@@ -310,8 +309,7 @@ function Conteudo({ painel }: { painel: Painel }) {
       <section className="bloco">
         <h2 className="bloco-titulo">Histórico da medição por empresa</h2>
         <p className="dica">
-          Situação de cada empresa mês a mês, como na planilha de controle. De março a agosto de 2026 os meses vêm da planilha, que não separava por obra;
-          aparecem aqui as empresas que têm ou tiveram colaborador nesta obra. Clique numa célula para ver o mês no quadro de pagamento.
+          Situação de cada empresa mês a mês. De março a agosto de 2026 os dados vêm da planilha, que não separava por obra. Clique numa célula para ver o mês.
         </p>
         <GradeMedicao
           itens={itensGrade}

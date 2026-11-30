@@ -82,7 +82,7 @@ function InicioPadrao() {
   return (
     <Pagina
       titulo="Situação das obras"
-      apoio="Cada obra com os faróis de documentos, integração e medição das empresas que trabalham nela. Os números do topo contam as empresas em cada obra. Clique na obra para ver as empresas."
+      apoio="Faróis de documentos, integração e medição por obra. Clique na obra para ver as empresas."
       acoes={<button type="button" className="botao botao-secundario" onClick={() => setGestao(true)}>Gerenciar obras</button>}
     >
 

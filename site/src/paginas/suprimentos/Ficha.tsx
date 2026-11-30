@@ -527,7 +527,7 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
       <PedirMotivo
         aberto={dialogo === 'devolver'}
         titulo="Devolver para correção"
-        apoio="O fornecedor recebe um e-mail com os documentos devolvidos e esta observação. Se só os dados precisam de ajuste, explique aqui."
+        apoio="Vai por e-mail ao fornecedor junto com os documentos devolvidos."
         botao="Devolver ao fornecedor"
         rotulo="Observação para o fornecedor"
         minimo={0}
@@ -552,7 +552,7 @@ export function FichaFornecedor({ empresaId, aoVoltar, voltarRotulo = 'Voltar' }
       <PedirMotivo
         aberto={!!encerrar}
         titulo="Encerrar contrato"
-        apoio="O contrato sai das obras em A regularizar. Os colaboradores do fornecedor não são bloqueados por isso."
+        apoio="O contrato sai das obras. Os colaboradores não são bloqueados por isso."
         botao="Encerrar contrato"
         aoFechar={() => setEncerrar(null)}
         aoConfirmar={async (m) => {

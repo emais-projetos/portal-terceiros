@@ -68,8 +68,7 @@ export function CadastroAlojamentos({ obras, podeJuntar }: { obras: ObraDoPainel
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
       <div className="barra-lista">
         <p className="apoio">
-          Lista oficial dos alojamentos de cada obra. Em "Realizar inspeção" o TST só escolhe um alojamento daqui, então mantenha o nome e o endereço
-          padronizados.{podeJuntar ? ' Cadastro repetido se corrige com "Juntar", dentro de Editar.' : ' Achou cadastro repetido? Peça ao administrativo para juntar os dois.'}
+          Lista oficial dos alojamentos. A inspeção só escolhe daqui, então padronize nome e endereço.{podeJuntar ? ' Cadastro repetido se corrige com "Juntar", dentro de Editar.' : ' Achou cadastro repetido? Peça ao administrativo para juntar os dois.'}
         </p>
         <button
           type="button"

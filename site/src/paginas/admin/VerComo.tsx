@@ -70,13 +70,13 @@ export function VerComo() {
   return (
     <Pagina
       titulo="Ver como"
-      apoio="Abra o portal como um usuário para ver exatamente o que ele vê, ou como um perfil de demonstração com dados fictícios. Em qualquer um dos dois, nada é gravado."
+      apoio="Veja o portal como um usuário ou como um perfil de demonstração. Nada é gravado."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
 
       <section className="bloco">
         <h2 className="bloco-titulo">Modo demonstração</h2>
-        <p className="dica">Telas de cada perfil com empresas, obras e colaboradores inventados. Serve para conferir uma tela sem depender de um cadastro real.</p>
+        <p className="dica">Telas de cada perfil com dados inventados, para conferir sem depender de um cadastro real.</p>
         <div className="cartoes cartoes-demo">
           {DEMOS.map((d) => (
             <button
@@ -98,7 +98,7 @@ export function VerComo() {
       <section className="bloco">
         <h2 className="bloco-titulo">Ver como um usuário</h2>
         <p className="dica">
-          O portal abre com o menu, as obras, a empresa e as pendências da pessoa. Enviar, aprovar, salvar e excluir ficam bloqueados. Cada visualização fica registrada no histórico. Quem ainda não entrou no portal não pode ser aberto: use a demonstração.
+          Abre com o menu e as pendências da pessoa, sem poder gravar nada, e fica registrado no histórico. Quem nunca entrou não pode ser aberto.
         </p>
         <nav className="abas abas-botoes" aria-label="Perfis">
           {GRUPOS.map(([g, nome]) => (

@@ -62,7 +62,7 @@ export function DialogoDispensa({ alvos, aoFechar, aoDispensar }: { alvos: AlvoD
             </ul>
           )}
           <p className="dica">
-            A medição fica dispensada: sai da cobrança automática e do aviso de retenção, e o fornecedor vê o motivo no portal. Dá para desfazer depois.
+            Sai da cobrança e do aviso de retenção, e o fornecedor vê o motivo. Dá para desfazer.
           </p>
           <div className="chips" role="group" aria-label="Motivos comuns">
             {MOTIVOS_DISPENSA.map((x) => (

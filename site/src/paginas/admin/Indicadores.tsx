@@ -46,7 +46,7 @@ export function Indicadores() {
   ];
 
   return (
-    <Pagina titulo="Indicadores" apoio="Medição mensal e liberação de terceiros, calculados direto do portal. Os números se atualizam a cada visita.">
+    <Pagina titulo="Indicadores" apoio="Medição e liberação de terceiros, calculados direto do portal.">
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
 
       <div className="filtros">

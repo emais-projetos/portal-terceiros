@@ -25,7 +25,7 @@ export function ListaFormularios() {
     <section className="bloco">
       <div className="barra-lista">
         <p className="apoio">
-          Perguntas dos checklists. Cada alteração vira uma revisão com motivo, autor e data. As inspeções já feitas guardam as perguntas da época.
+          Perguntas dos checklists. Cada alteração vira uma revisão; as inspeções feitas guardam as perguntas da época.
         </p>
         <Link className="botao botao-pequeno" to="/seguranca/formulario/novo">Novo formulário</Link>
       </div>

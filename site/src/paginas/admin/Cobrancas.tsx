@@ -93,7 +93,7 @@ export function Cobrancas() {
   return (
     <Pagina
       titulo="Cobranças do dia"
-      apoio="Uma linha por fornecedor com tudo o que há para cobrar dele. Clique no fornecedor para ver cada e-mail, conferir e abrir no Outlook. O que foi aberto ou dispensado sai da lista."
+      apoio="Uma linha por fornecedor com o que cobrar. Clique para conferir cada e-mail e abrir no Outlook."
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}

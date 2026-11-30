@@ -62,7 +62,7 @@ export function HistoricoMedicao() {
   return (
     <Pagina
       titulo="Medição mensal"
-      apoio="Situação de cada empresa mês a mês, como na planilha de controle. Clique numa célula para abrir a medição."
+      apoio="Situação de cada empresa mês a mês. Clique numa célula para abrir a medição."
       abas={<AbasMedicao atual="historico" />}
       acoes={
         <button type="button" className="botao botao-secundario" onClick={() => setEscolhendo(true)}>
