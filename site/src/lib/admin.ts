@@ -488,7 +488,7 @@ export async function lerAlocacoes(): Promise<AlocacaoResumo[]> {
       .select(
         'alocacao_id, status, obra_id, obra, colaborador_id, colaborador, funcao, empresa_id, empresa, inicio_conferencia, ' +
           'aprovado_admin_em, validado_tst_em, data_integracao, vencimento_integracao, impeditivos_pendentes, pendentes_adm, ' +
-          'pendentes_sst, devolvidos, em_analise, a_vencer, bloqueado, bloqueio_motivo, pendencia_prazo',
+          'pendentes_sst, devolvidos, em_analise, a_vencer, bloqueado, bloqueio_motivo, pendencia_prazo, em_pausa',
       )
       .order('alocacao_id')
       .range(inicio, fim) as unknown as PromiseLike<{ data: AlocacaoResumo[] | null; error: unknown }>,
