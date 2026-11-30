@@ -125,11 +125,6 @@ type Item = {
 };
 type Grupo = { titulo: string | null; itens: Item[] };
 
-const abaAcessos = (aba: string) => (caminho: string, busca: string) =>
-  caminho.startsWith('/acessos') && (new URLSearchParams(busca).get('aba') ?? 'usuarios') === aba;
-
-const abaConfiguracao = (aba: string) => (caminho: string, busca: string) =>
-  caminho.startsWith('/configuracao') && (new URLSearchParams(busca).get('aba') ?? 'formulario') === aba;
 
 
 type ExtrasMenu = {
@@ -186,13 +181,6 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
             rotulo: 'Acessos',
             icone: 'acessos',
             contador: exportar,
-            filhos: [
-              { to: '/acessos', rotulo: 'Usuários', ativo: abaAcessos('usuarios') },
-              { to: '/acessos?aba=regras', rotulo: 'Regras', ativo: abaAcessos('regras') },
-              { to: '/acessos?aba=emails', rotulo: 'E-mails', ativo: abaAcessos('emails') },
-              { to: '/acessos?aba=etiquetas', rotulo: 'Etiquetas', ativo: abaAcessos('etiquetas') },
-              { to: '/acessos?aba=exportar', rotulo: 'Exportar', ativo: abaAcessos('exportar'), contador: exportar },
-            ],
           },
           ...(extras.master ? [{ to: '/ver-como', rotulo: 'Ver como', icone: 'olho' }] : []),
         ],
@@ -247,13 +235,6 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
             to: '/configuracao',
             rotulo: 'Configuração',
             icone: 'acessos',
-            filhos: [
-              { to: '/configuracao', rotulo: 'Formulário da homologação', ativo: abaConfiguracao('formulario') },
-              { to: '/configuracao?aba=tipos', rotulo: 'Tipos de fornecedor', ativo: abaConfiguracao('tipos') },
-              { to: '/configuracao?aba=categorias', rotulo: 'Categorias de serviço', ativo: abaConfiguracao('categorias') },
-              { to: '/configuracao?aba=etiquetas', rotulo: 'Etiquetas', ativo: abaConfiguracao('etiquetas') },
-              { to: '/configuracao?aba=emails', rotulo: 'E-mails', ativo: abaConfiguracao('emails') },
-            ],
           },
         ],
       },
