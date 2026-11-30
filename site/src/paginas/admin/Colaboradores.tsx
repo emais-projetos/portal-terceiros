@@ -22,7 +22,7 @@ const nomeNr = (codigo: string) => (codigo === 'outro_documento' ? 'Outro docume
 // NRs e "Outro documento": o TST pode ver o anexo.
 const ehNr = (codigo: string) => /^nr\d+$/.test(codigo) || codigo === 'outro_documento';
 
-type Filtro = 'abertos' | 'fornecedor' | 'analise' | 'tst' | 'liberados' | 'liberados_pendencia' | 'cadastro' | 'encerrados';
+type Filtro = 'abertos' | 'fornecedor' | 'analise' | 'tst' | 'liberados' | 'liberados_pendencia' | 'pausa' | 'cadastro' | 'encerrados';
 
 const filtros: { id: Filtro; rotulo: string }[] = [
   { id: 'abertos', rotulo: 'Todos ativos' },
@@ -31,11 +31,15 @@ const filtros: { id: Filtro; rotulo: string }[] = [
   { id: 'tst', rotulo: 'Aguardando TST' },
   { id: 'liberados', rotulo: 'Liberados' },
   { id: 'liberados_pendencia', rotulo: 'Liberados com pendência' },
+  { id: 'pausa', rotulo: 'Em pausa' },
   { id: 'cadastro', rotulo: 'Cadastro a corrigir' },
   { id: 'encerrados', rotulo: 'Desligados' },
 ];
 
+// Em pausa: fornecedor inativo ou obra em que o fornecedor está sem atuação. Sai das abas de quem está em atividade.
 function passa(a: AlocacaoResumo, f: Filtro, cadastro: Set<string>): boolean {
+  if (f === 'pausa') return a.status !== 'encerrado' && !!a.em_pausa;
+  if (f !== 'encerrados' && a.em_pausa) return false;
   switch (f) {
     case 'abertos': return a.status !== 'encerrado';
     case 'fornecedor': return a.status === 'pendente_fornecedor' || a.status === 'em_cadastro';
@@ -169,11 +173,16 @@ export function Colaboradores() {
                       {a.colaborador}
                     </button>
                     <small className="sub">{a.empresa}{a.funcao ? `, ${a.funcao.toLowerCase()}` : ''}</small>
+                    {a.em_pausa && <small className="sub">{a.em_pausa}</small>}
                   </th>
                   <td className="num" data-rotulo="Obra">{a.obra}</td>
                   <td className="num" data-rotulo="Situação">
                     <span className="selos-linha">
-                      <span className={`selo selo-mini selo-${a.status}`}>{rotuloStatus[a.status]}</span>
+                      {a.em_pausa ? (
+                        <span className="selo selo-mini selo-pausa" title={`${a.em_pausa}. Situação guardada: ${rotuloStatus[a.status]}`}>Em pausa</span>
+                      ) : (
+                        <span className={`selo selo-mini selo-${a.status}`}>{rotuloStatus[a.status]}</span>
+                      )}
                       {a.bloqueado && <span className="selo selo-mini selo-bloqueado">Bloqueado</span>}
                       {cadastro.has(a.colaborador_id) && <span className="selo selo-mini selo-pendente_fornecedor">Cadastro a corrigir</span>}
                     </span>
@@ -388,8 +397,10 @@ export function Detalhe({ ehAdmin, alocacao, aoFechar, aoMudar }: { ehAdmin: boo
           <div>
             <dt>Situação</dt>
             <dd>
+              {alocacao.em_pausa && <span className="selo selo-pausa">Em pausa</span>}{' '}
               <span className={`selo selo-${alocacao.status}`}>{rotuloStatus[alocacao.status]}</span>
               {alocacao.pendencia_prazo && <span className="selo selo-doc-a_vencer selo-junto">com pendência</span>}
+              {alocacao.em_pausa && <small className="sub">{alocacao.em_pausa}. Quando a empresa ou a obra for reativada, volta para esta situação.</small>}
             </dd>
           </div>
           <div><dt>Integração</dt><dd>{alocacao.data_integracao ? data(alocacao.data_integracao) : 'Não registrada'}</dd></div>

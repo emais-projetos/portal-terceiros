@@ -219,6 +219,7 @@ const FUNCOES = {
   marcar_validacao_admin: 'p_codigo text, p_valida boolean',
   historico_cobrancas: 'p_dias integer',
   previa_envio_tst: 'p_empresa uuid',
+  documentos_em_pausa: '',
   salvar_etiqueta_fornecedor: 'p_codigo text, p_nome text, p_cor text',
   remover_etiqueta_fornecedor: 'p_codigo text',
   lista_etiquetas_fornecedor: '',

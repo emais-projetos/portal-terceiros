@@ -285,8 +285,17 @@ export type DocumentoEmAnalise = {
 };
 
 // "Outro documento": o nome que aparece é o que o fornecedor escreveu ao incluir (ex.: "Outro documento: treinamento de escavadeira").
+// Documentos de quem está em pausa (fornecedor inativo, obra sem atuação) ficam fora da fila até a reativação.
+export async function lerDocumentosEmPausa(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('documentos_em_pausa');
+  if (error) throw error;
+  return (data ?? []) as string[];
+}
+
 export async function lerFilaAnalise(): Promise<DocumentoEmAnalise[]> {
-  const docs = await lerFilaAnaliseBruta();
+  const [todos, pausa] = await Promise.all([lerFilaAnaliseBruta(), lerDocumentosEmPausa()]);
+  const fora = new Set(pausa);
+  const docs = todos.filter((d) => !fora.has(d.id));
   const outros = [...new Set(docs.filter((d) => d.tipo_codigo === 'outro_documento' && d.colaborador_id).map((d) => d.colaborador_id as string))];
   if (!outros.length) return docs;
   const { data, error } = await supabase
@@ -323,7 +332,8 @@ export async function contarEmAnalise(): Promise<number> {
     .select('id', { count: 'exact', head: true })
     .eq('status', 'em_analise');
   if (error) throw error;
-  return count ?? 0;
+  const pausa = await lerDocumentosEmPausa().catch(() => [] as string[]);
+  return Math.max((count ?? 0) - pausa.length, 0);
 }
 
 export function vencimentoDoDocumento(d: Pick<DocumentoEmAnalise, 'data_emissao' | 'data_vencimento_informada' | 'dispensado' | 'tipos_documento'>): string | null {
@@ -468,6 +478,7 @@ export type AlocacaoResumo = {
   bloqueio_motivo: string | null;
   // Liberação com pendência (pedido da engenharia): prazo para regularizar. A anotação fica em liberacoes_pendencia.
   pendencia_prazo: string | null;
+  em_pausa?: string | null; // fornecedor inativo ou obra sem atuação (a situação acima fica guardada)
 };
 
 export async function lerAlocacoes(): Promise<AlocacaoResumo[]> {

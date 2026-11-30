@@ -1376,6 +1376,16 @@ select teste.igual('Sem atuação: previsão de volta nas notificações', forma
 select teste.igual('Sem atuação: painel da obra mostra a data', format($q$select 1 where exists (select 1 from jsonb_array_elements(painel_obra(%L)->'colaboradores') x where x->>'empresa_id' = %L and x->>'sem_atuacao_desde' is not null)$q$, :O1, :E1), 1);
 select pausas_obra.id as "PZ" from pausas_obra where empresa_id = :E1 and obra_id = :O1 and reativada_em is null \gset
 select teste.sair();
+select teste.entrar(:A);
+select teste.igual('Em pausa: colaborador da obra sem atuação aparece em pausa', format($q$select 1 where exists (select 1 from v_alocacoes_resumo where empresa_id = %L and obra_id = %L and status <> 'encerrado' and em_pausa like 'Sem atuação na obra desde %%')$q$, :E1, :O1), 1);
+select teste.permitido('Em pausa: administrativo lê os documentos em pausa', $q$select documentos_em_pausa()$q$);
+select teste.sair();
+select teste.entrar(:F1);
+select teste.igual('Em pausa: fornecedor não lista documentos em pausa', $q$select 1 where cardinality(documentos_em_pausa()) = 0$q$, 1);
+select teste.sair();
+select teste.entrar(:T1);
+select teste.igual('Em pausa: TST vê a pausa no colaborador', format($q$select 1 where exists (select 1 from v_alocacoes_resumo where empresa_id = %L and obra_id = %L and em_pausa is not null)$q$, :E1, :O1), 1);
+select teste.sair();
 select teste.igual('Sem atuação: medição dispensada com o motivo', format($q$select 1 from medicoes where id = %L and status = 'aprovada' and motivo_dispensa = 'Sem atuação na obra'$q$, :'MD'), 1);
 select teste.entrar(:F1);
 select teste.igual('Sem atuação: fornecedor vê a própria pausa', format($q$select 1 from pausas_obra where empresa_id = %L$q$, :E1), 1);
