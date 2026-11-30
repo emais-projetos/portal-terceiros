@@ -225,6 +225,7 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 type Frente = 'Medição' | 'Documentos' | 'Integração';
 
+export type GrupoCobranca = Grupo;
 type Grupo = {
   id: string;
   tipo: 'fornecedor' | 'obra';
@@ -247,7 +248,7 @@ const rotuloTipo: Record<TipoCobranca, string> = {
   integracao_documentos: 'Integração: colaboradores sem liberação',
 };
 
-function agrupar(lista: Cobranca[]): Grupo[] {
+export function agrupar(lista: Cobranca[]): Grupo[] {
   const mapa = new Map<string, Grupo>();
   for (const c of lista) {
     const ehObra = c.tipo === 'retencao_obra';
@@ -310,6 +311,59 @@ function LinhaCobranca({
 
       {aberta && (
         <div className="linha-farol-detalhe" id={idDetalhe}>
+          <DetalheCobranca grupo={grupo} destino={destino} aoMudarPara={aoMudarPara} aoAbrir={aoAbrir} aoDispensar={aoDispensar} aoCopiar={aoCopiar} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function EditarAssinatura({ atual, aoSalvar }: { atual: Assinatura; aoSalvar: (a: Assinatura) => void }) {
+  const [setor, setSetor] = useState(atual.setor);
+  const [contato, setContato] = useState(atual.contato);
+  useEffect(() => {
+    setSetor(atual.setor);
+    setContato(atual.contato);
+  }, [atual]);
+  return (
+    <details className="ajuda">
+      <summary>Assinatura dos e-mails: {atual.setor}{atual.contato ? `, ${atual.contato}` : ''}</summary>
+      <form
+        className="em-linha"
+        onSubmit={(e) => {
+          e.preventDefault();
+          aoSalvar({ setor, contato });
+        }}
+      >
+        <label className="campo campo-compacto">
+          <span>Setor</span>
+          <input type="text" value={setor} onChange={(e) => setSetor(e.target.value)} />
+        </label>
+        <label className="campo campo-compacto campo-busca">
+          <span>E-mail e telefone</span>
+          <input type="text" value={contato} onChange={(e) => setContato(e.target.value)} placeholder="gente10@emais.com | (17) 3512-4716" />
+        </label>
+        <button className="botao botao-secundario" type="submit">Salvar</button>
+      </form>
+      <p>O nome de quem abre o e-mail entra acima do setor.</p>
+    </details>
+  );
+}
+
+// Os e-mails de um fornecedor (ou de uma obra): para quem, abrir no Outlook, copiar ou dispensar.
+export function DetalheCobranca({ grupo, destino, aoMudarPara, aoAbrir, aoDispensar, aoCopiar }: {
+  grupo: Grupo;
+  destino: string;
+  aoMudarPara: (valor: string) => void;
+  aoAbrir: (c: Cobranca) => void;
+  aoDispensar: (lista: Cobranca[]) => void;
+  aoCopiar: (c: Cobranca) => void;
+}) {
+  const semEmail = !destino.includes('@');
+  const ehObra = grupo.tipo === 'obra';
+  const n = grupo.cobrancas.length;
+  return (
+    <>
           <div className="cobranca-para">
             <label className="campo campo-compacto">
               <span>Para</span>
@@ -370,40 +424,6 @@ function LinhaCobranca({
               );
             })}
           </ul>
-        </div>
-      )}
-    </li>
-  );
-}
-
-function EditarAssinatura({ atual, aoSalvar }: { atual: Assinatura; aoSalvar: (a: Assinatura) => void }) {
-  const [setor, setSetor] = useState(atual.setor);
-  const [contato, setContato] = useState(atual.contato);
-  useEffect(() => {
-    setSetor(atual.setor);
-    setContato(atual.contato);
-  }, [atual]);
-  return (
-    <details className="ajuda">
-      <summary>Assinatura dos e-mails: {atual.setor}{atual.contato ? `, ${atual.contato}` : ''}</summary>
-      <form
-        className="em-linha"
-        onSubmit={(e) => {
-          e.preventDefault();
-          aoSalvar({ setor, contato });
-        }}
-      >
-        <label className="campo campo-compacto">
-          <span>Setor</span>
-          <input type="text" value={setor} onChange={(e) => setSetor(e.target.value)} />
-        </label>
-        <label className="campo campo-compacto campo-busca">
-          <span>E-mail e telefone</span>
-          <input type="text" value={contato} onChange={(e) => setContato(e.target.value)} placeholder="gente10@emais.com | (17) 3512-4716" />
-        </label>
-        <button className="botao botao-secundario" type="submit">Salvar</button>
-      </form>
-      <p>O nome de quem abre o e-mail entra acima do setor.</p>
-    </details>
+        </>
   );
 }

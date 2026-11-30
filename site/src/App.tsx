@@ -13,7 +13,6 @@ import { AcessoBloqueado } from './paginas/AcessoBloqueado';
 import { Acessos } from './paginas/admin/Acessos';
 import { Analise } from './paginas/admin/Analise';
 import { Colaboradores } from './paginas/admin/Colaboradores';
-import { Liberacao } from './paginas/admin/Liberacao';
 import { OQueFalta } from './paginas/fornecedor/OQueFalta';
 import { MeusColaboradores } from './paginas/fornecedor/MeusColaboradores';
 import { DocumentosEmpresa } from './paginas/fornecedor/DocumentosEmpresa';
@@ -21,7 +20,6 @@ import { Integracao } from './paginas/Integracao';
 import { MedicaoFornecedor } from './paginas/fornecedor/Medicao';
 import { Medicoes } from './paginas/admin/Medicoes';
 import { Indicadores } from './paginas/admin/Indicadores';
-import { Cobrancas } from './paginas/admin/Cobrancas';
 import { PainelObra } from './paginas/PainelObra';
 import { Seguranca } from './paginas/Seguranca';
 import { VistoriaPagina } from './paginas/seguranca/VistoriaPagina';
@@ -71,9 +69,9 @@ export function App() {
       <Route path="/seguranca/ficha/:id/dia/:dia" element={<SoPerfil perfil={['admin', 'tst']}><DiaFicha /></SoPerfil>} />
       <Route path="/analise" element={<SoAdmin><Analise /></SoAdmin>} />
       <Route path="/colaboradores" element={<SoPerfil perfil={['admin', 'tst']}><Colaboradores /></SoPerfil>} />
-      <Route path="/liberacao" element={<SoAdmin><Liberacao /></SoAdmin>} />
+      <Route path="/liberacao" element={<Navigate to="/notificacoes?tipo=aviso_liberacao" replace />} />
       <Route path="/integracoes" element={<SoPerfil perfil={['admin', 'tst']}><Integracao /></SoPerfil>} />
-      <Route path="/cobrancas" element={<SoAdmin><Cobrancas /></SoAdmin>} />
+      <Route path="/cobrancas" element={<Navigate to="/notificacoes?tipo=cobranca" replace />} />
       <Route path="/indicadores" element={<SoAdmin><Indicadores /></SoAdmin>} />
       <Route path="/acessos" element={<SoAdmin><Acessos /></SoAdmin>} />
       <Route path="/ver-como" element={<SoMaster><VerComo /></SoMaster>} />

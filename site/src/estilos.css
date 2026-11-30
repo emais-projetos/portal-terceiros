@@ -3421,3 +3421,13 @@ button.celula:hover {
 }
 @media (min-width: 761px) { .tabela-medicao tbody th { min-width: 230px; } }
 @media (min-width: 761px) { .tabela-medicao tbody th .sub { white-space: nowrap; } .tabela-medicao tbody th { min-width: 250px; } }
+
+/* Notificações: cobranças e aviso de liberação */
+.notif-cobranca .notificacao-tipo { color: #8a4b00; }
+.notif-cobranca.notificacao-comigo { border-left-color: var(--ambar); }
+.notificacao-urgente { margin-left: 8px; text-transform: none; letter-spacing: 0; vertical-align: 1px; }
+.aviso-janela { display: flex; flex-direction: column; gap: 14px; }
+.aviso-janela-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.janela-cobranca { padding: 0; border: 0; background: none; }
+.janela-cobranca .calendario-cobrancas { margin-top: 14px; }
+@media (max-width: 760px) { .aviso-janela-corpo { grid-template-columns: 1fr; } }

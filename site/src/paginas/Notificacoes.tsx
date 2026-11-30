@@ -11,6 +11,10 @@ import { abrirArquivoHomologacao, analisarDocumentoHomologacao, liberarPortal } 
 import { NOMES_TIPO, NOMES_VEZ, abrirAjuda, lerNotificacoes, type Notificacao, type TipoNotificacao } from '../lib/notificacoes';
 import { PedirMotivo, RegistrarContrato, type PedidoContrato } from './suprimentos/Dialogos';
 import { Conversas } from './admin/Atendimento';
+import { Liberacao } from './admin/Liberacao';
+import { DetalheCobranca, EditarAssinatura, agrupar, type GrupoCobranca } from './admin/Cobrancas';
+import { copiarTexto } from '../lib/admin';
+import { esquecerContagem, guardarAssinatura, guardarDestinatariosObra, montarFila, registrarCobrancas, type Assinatura, type Cobranca } from '../lib/cobrancas';
 
 // Notificações: o que espera alguém (liberações, pedidos de obra, Ajuda), para todos os perfis.
 // Primeiro o que é com quem está logado; o resto fica em "Acompanhar".
@@ -28,6 +32,8 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   homologacao: 'notif-homologacao',
   registrar_contrato: 'notif-contrato',
   liberar_portal: 'notif-portal',
+  aviso_liberacao: 'notif-portal',
+  cobranca: 'notif-cobranca',
   pedido_obra: 'notif-pedido',
   ajuda: 'notif-ajuda',
 };
@@ -57,16 +63,36 @@ export function Notificacoes() {
   const [validar, setValidar] = useState<Notificacao | null>(null);
   const [recusar, setRecusar] = useState<Notificacao | null>(null);
   const [contrato, setContrato] = useState<PedidoContrato | null>(null);
+  const [avisar, setAvisar] = useState<Notificacao | null>(null);
+  // Cobranças do dia (só o administrativo): calculadas no navegador, como na antiga tela de Cobranças.
+  const [grupos, setGrupos] = useState<Map<string, GrupoCobranca>>(new Map());
+  const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
+  const [cobrar, setCobrar] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      setLista(await lerNotificacoes());
+      const [n, fila] = await Promise.all([
+        lerNotificacoes(),
+        perfil === 'admin' ? montarFila(usuario?.nome ?? '').catch(() => null) : Promise.resolve(null),
+      ]);
+      const gs = fila ? agrupar(fila.cobrancas) : [];
+      setGrupos(new Map(gs.map((g) => [`cob-${g.id}`, g])));
+      if (fila) setAssinatura(fila.assinatura);
+      const hoje = new Date().toISOString();
+      const cobrancas: Notificacao[] = gs.map((g) => ({
+        chave: `cob-${g.id}`, tipo: 'cobranca', vez: 'admin', comigo: true, urgente: g.urgente, ref: null, extra: null, desde: hoje,
+        titulo: g.tipo === 'obra' ? 'Aviso de retenção para a engenharia da obra' : `Cobrar: ${g.frentes.map((f) => f.nome.toLowerCase()).join(', ')}`,
+        detalhe: g.cobrancas.map((c) => c.resumo).join(' · '),
+        empresa_id: g.tipo === 'fornecedor' ? g.cobrancas[0]?.registros[0]?.empresa_id ?? null : null,
+        empresa: g.tipo === 'fornecedor' ? g.titulo : null, obra: g.tipo === 'obra' ? g.titulo : null,
+      }));
+      setLista([...n, ...cobrancas]);
       window.dispatchEvent(new Event('notificacoes-mudaram'));
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
       setLista([]);
     }
-  }, []);
+  }, [perfil, usuario?.nome]);
 
   useEffect(() => {
     carregar();
@@ -76,7 +102,7 @@ export function Notificacoes() {
   const acompanhar = (lista ?? []).filter((n) => !n.comigo);
   const daVisao = visao === 'comigo' ? comigo : visao === 'acompanhar' ? acompanhar : lista ?? [];
   const tipos = useMemo(() => [...new Set((lista ?? []).map((n) => n.tipo))], [lista]);
-  const mostradas = daVisao.filter((n) => !tipo || n.tipo === tipo).sort((a, b) => a.desde.localeCompare(b.desde));
+  const mostradas = daVisao.filter((n) => !tipo || n.tipo === tipo).sort((a, b) => Number(!!b.urgente) - Number(!!a.urgente) || a.desde.localeCompare(b.desde));
 
   function mudar(k: string, v: string) {
     const p = new URLSearchParams(params);
@@ -135,6 +161,10 @@ export function Notificacoes() {
             {n.tipo === 'registrar_contrato' && ficha}
           </>
         );
+      case 'aviso_liberacao':
+        return <button type="button" className="botao botao-pequeno" onClick={() => setAvisar(n)}>Avisar</button>;
+      case 'cobranca':
+        return <button type="button" className="botao botao-pequeno" onClick={() => setCobrar(n.chave)}>Ver e-mails</button>;
       case 'homologacao':
         return <Link className="botao botao-pequeno" to={`/homologacao?empresa=${n.empresa_id}&ficha=homologacao`}>Analisar</Link>;
       case 'ajuda':
@@ -189,7 +219,7 @@ export function Notificacoes() {
               {mostradas.map((n) => (
                 <li key={n.chave} className={`notificacao ${CLASSE_TIPO[n.tipo]}${n.comigo ? ' notificacao-comigo' : ''}`}>
                   <div className="notificacao-corpo">
-                    <span className="notificacao-tipo">{NOMES_TIPO[n.tipo]}</span>
+                    <span className="notificacao-tipo">{NOMES_TIPO[n.tipo]}{n.urgente ? <span className="selo selo-mini selo-doc-vencido notificacao-urgente">Urgente</span> : null}</span>
                     <strong>{n.titulo}</strong>
                     {n.detalhe && <span className="notificacao-detalhe">{n.detalhe}</span>}
                     <span className="sub">
@@ -221,6 +251,30 @@ export function Notificacoes() {
           setValidar(null);
           setOk(`${n.extra?.documento ?? 'Documento'} devolvido para ${n.empresa} corrigir.`);
           await carregar();
+        }}
+      />
+      <Dialogo aberto={!!avisar} titulo={avisar ? `Aviso de liberação: ${avisar.empresa ?? ''}` : ''} largura="larga" aoFechar={() => setAvisar(null)}>
+        {avisar?.extra?.obra_id && avisar.empresa_id && (
+          <>
+            <p className="apoio">{avisar.obra}: o e-mail vai ao fornecedor e ao TST da obra.</p>
+            <Liberacao fixo={{ obra: avisar.extra.obra_id, fornecedor: avisar.empresa_id }} aoEnviado={carregar} />
+          </>
+        )}
+      </Dialogo>
+      <JanelaCobranca
+        grupo={cobrar ? grupos.get(cobrar) ?? null : null}
+        assinatura={assinatura}
+        aoFechar={() => setCobrar(null)}
+        aoErro={setErro}
+        aoFeito={async (msg) => {
+          setOk(msg);
+          esquecerContagem();
+          await carregar();
+        }}
+        aoAssinatura={async (a) => {
+          await guardarAssinatura(a);
+          setAssinatura(a);
+          setOk('Assinatura atualizada.');
         }}
       />
       <PedirMotivo
@@ -324,6 +378,76 @@ function ValidarSst({ n, aoFechar, aoAprovar, aoDevolver }: {
               <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setDevolvendo(true)}>Devolver</button>
             </>
           )}
+        </div>
+      </div>
+    </Dialogo>
+  );
+}
+
+// E-mails de cobrança de um fornecedor (ou o aviso de retenção de uma obra): conferir, abrir no Outlook ou dispensar.
+function JanelaCobranca({ grupo, assinatura, aoFechar, aoErro, aoFeito, aoAssinatura }: {
+  grupo: GrupoCobranca | null;
+  assinatura: Assinatura | null;
+  aoFechar: () => void;
+  aoErro: (m: string) => void;
+  aoFeito: (msg: string) => Promise<void>;
+  aoAssinatura: (a: Assinatura) => Promise<void>;
+}) {
+  const [destino, setDestino] = useState('');
+  const [feitas, setFeitas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setDestino(grupo?.cobrancas[0]?.para ?? '');
+    setFeitas(new Set());
+  }, [grupo]);
+  if (!grupo) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
+  const restantes = { ...grupo, cobrancas: grupo.cobrancas.filter((c) => !feitas.has(c.chave)) };
+
+  async function registrar(lista: Cobranca[], situacao: 'aberta_no_outlook' | 'dispensada') {
+    try {
+      for (const c of lista) if (c.obraId && situacao === 'aberta_no_outlook') await guardarDestinatariosObra(c.obraId, destino);
+      await registrarCobrancas(lista, situacao, new Map(lista.map((c) => [c.chave, destino])));
+      const n = new Set([...feitas, ...lista.map((c) => c.chave)]);
+      setFeitas(n);
+      const msg = situacao === 'dispensada' ? (lista.length === 1 ? 'Cobrança dispensada.' : `${lista.length} cobranças dispensadas.`) : `E-mail para ${grupo!.titulo} aberto no Outlook. Confira e clique em enviar.`;
+      if (grupo!.cobrancas.every((c) => n.has(c.chave))) {
+        aoFechar();
+        await aoFeito(msg);
+      }
+    } catch (e) {
+      aoErro(mensagemDeErro(e as Error));
+    }
+  }
+
+  return (
+    <Dialogo
+      aberto
+      titulo={grupo.tipo === 'obra' ? `Aviso de retenção: ${grupo.titulo}` : `Cobrar ${grupo.titulo}`}
+      largura="larga"
+      aoFechar={() => {
+        aoFechar();
+        if (feitas.size) aoFeito(`${feitas.size === 1 ? 'Um e-mail tratado' : `${feitas.size} e-mails tratados`}. Os outros continuam nas Notificações.`).catch(() => undefined);
+      }}
+    >
+      <div className="linha-farol-detalhe janela-cobranca">
+        {restantes.cobrancas.length > 0 && (
+          <DetalheCobranca
+            grupo={restantes}
+            destino={destino}
+            aoMudarPara={setDestino}
+            aoAbrir={(c) => registrar([c], 'aberta_no_outlook')}
+            aoDispensar={(l) => registrar(l, 'dispensada')}
+            aoCopiar={(c) => copiarTexto(c.corpo).catch(() => aoErro('O navegador não deixou copiar. Abra "Ver o texto", selecione e copie.'))}
+          />
+        )}
+        <div className="calendario-cobrancas">
+          {assinatura && <EditarAssinatura atual={assinatura} aoSalvar={(a) => aoAssinatura(a).catch((e) => aoErro(mensagemDeErro(e)))} />}
+          <details className="ajuda">
+            <summary>O botão não abre o Outlook do computador?</summary>
+            <p>
+              O botão abre o programa de e-mail padrão do Windows. Para ser o Outlook: Configurações &gt; Aplicativos &gt; Aplicativos padrão &gt; Outlook, e em MAILTO escolha
+              Outlook. Se abrir o Gmail no navegador, remova o Gmail em chrome://settings/handlers (no Edge, edge://settings/content/handlers).
+            </p>
+          </details>
         </div>
       </div>
     </Dialogo>

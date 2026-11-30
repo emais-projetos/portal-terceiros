@@ -363,6 +363,11 @@ function notificacoesDe(modo: ModoDemo) {
         extra: { obra_id: O2, numero_contrato: null, codigo_bp: '100002' },
       }),
       ...(perfil === 'admin'
+        ? [n('av-1', 'aviso_liberacao', 'admin', '1 colaborador liberado pelo TST ainda sem aviso', 1, {
+            empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O1), detalhe: 'O e-mail de liberação vai ao fornecedor e ao TST da obra.', extra: { obra_id: O1, colaboradores: 1 },
+          })]
+        : []),
+      ...(perfil === 'admin'
         ? [n('aj-1', 'ajuda', 'admin', 'Fornecedor Exemplo: "Como envio o ASO de um colaborador novo?"', 0, { ref: 'd8800000-0000-4000-8000-000000000001', empresa: 'ELÉTRICA EXEMPLO LTDA', detalhe: '2 mensagens sem resposta' })]
         : [n('aj-2', 'ajuda', 'voce', 'Resposta da Emais na Ajuda', 0, { detalhe: '"O contrato da Pinturas Modelo já foi assinado, pode registrar."' })]),
     ];

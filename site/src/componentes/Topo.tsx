@@ -144,13 +144,13 @@ type ExtrasMenu = {
 // Notificações vem primeiro no menu de todos os perfis (menos o fornecedor que ainda está só na homologação).
 function gruposDoMenu(...args: Parameters<typeof gruposPorPerfil>): Grupo[] {
   const grupos = gruposPorPerfil(...args);
-  const [perfil, , , , , , extras = {}] = args;
+  const [perfil, , cobrancas, , , , extras = {}] = args;
   if (!grupos.length || (perfil === 'fornecedor' && extras.homologacao === 'fechado')) return grupos;
-  const sino: Item = { to: '/notificacoes', rotulo: 'Notificações', icone: 'sino', contador: extras.notificacoes || null };
+  const sino: Item = { to: '/notificacoes', rotulo: 'Notificações', icone: 'sino', contador: (extras.notificacoes ?? 0) + (perfil === 'admin' ? cobrancas ?? 0 : 0) || null };
   return [{ ...grupos[0], itens: [sino, ...grupos[0].itens] }, ...grupos.slice(1)];
 }
 
-function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, cobrancas: number | null, _atendimento: number | null = null, ncs: number | null = null, exportar: number | null = null, extras: ExtrasMenu = {}): Grupo[] {
+function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cobrancas: number | null, _atendimento: number | null = null, ncs: number | null = null, exportar: number | null = null, extras: ExtrasMenu = {}): Grupo[] {
   // Segurança da obra: para o fornecedor, itens a regularizar; para o TST e o administrativo, respostas a avaliar.
   const paraValidar = (_: string, busca: string) => busca.includes('situacao=tst');
   if (perfil === 'admin')
@@ -170,7 +170,6 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, cobr
           { to: '/analise', rotulo: 'Análise de documentos', icone: 'analise', contador: naFila },
           { to: '/colaboradores', rotulo: 'Colaboradores', icone: 'colaboradores' },
           { to: '/fornecedores', rotulo: 'Fornecedores', icone: 'fornecedores' },
-          { to: '/liberacao', rotulo: 'Aviso de liberação', icone: 'liberacao' },
           { to: '/integracoes', rotulo: 'Integração', icone: 'integracao' },
         ],
       },
@@ -178,7 +177,6 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, cobr
         titulo: 'Medição e cobrança',
         itens: [
           { to: '/medicao', rotulo: 'Medição', icone: 'medicao' },
-          { to: '/cobrancas', rotulo: 'Cobranças', icone: 'cobrancas', contador: cobrancas },
         ],
       },
       {

@@ -50,10 +50,12 @@ function guardarDestino(obraId: string, valor: string) {
   }
 }
 
-export function Liberacao() {
+// O aviso de liberação abre pelas Notificações (uma por obra e fornecedor com liberados sem aviso).
+// Com "fixo", a obra e o fornecedor já vêm escolhidos e a tela vira o conteúdo da janela.
+export function Liberacao({ fixo, aoEnviado }: { fixo?: { obra: string; fornecedor: string }; aoEnviado?: () => void } = {}) {
   const [alocacoes, setAlocacoes] = useState<AlocacaoResumo[] | null>(null);
-  const [obra, setObra] = useState('');
-  const [fornecedor, setFornecedor] = useState('');
+  const [obra, setObra] = useState(fixo?.obra ?? '');
+  const [fornecedor, setFornecedor] = useState(fixo?.fornecedor ?? '');
   const [emailsEmpresas, setEmailsEmpresas] = useState<Map<string, string>>(new Map());
   const [emailsTst, setEmailsTst] = useState<string[]>([]);
   const [avisos, setAvisos] = useState<AvisoLiberacao[]>([]);
@@ -86,7 +88,7 @@ export function Liberacao() {
     setSelecao(new Set());
     setAviso(null);
     setOk(null);
-    setFornecedor('');
+    setFornecedor(fixo?.fornecedor ?? '');
     setEmailsTst([]);
     if (!obra) {
       setAvisos([]);
@@ -153,6 +155,14 @@ export function Liberacao() {
     [alocacoes, obra, fornecedor, avisados, mostrarAvisados],
   );
 
+  // Na janela das Notificações, os liberados sem aviso já vêm marcados.
+  const [marcouInicio, setMarcouInicio] = useState(false);
+  useEffect(() => {
+    if (!fixo || marcouInicio || !alocacoes || !obra || !fornecedor) return;
+    setSelecao(new Set(liberados.map((a) => a.alocacao_id)));
+    setMarcouInicio(true);
+  }, [fixo, marcouInicio, alocacoes, obra, fornecedor, liberados]);
+
   function alternar(id: string) {
     setSelecao((s) => {
       const n = new Set(s);
@@ -175,6 +185,7 @@ export function Liberacao() {
       setAvisos(await lerAvisos(obra));
       setSelecao(new Set());
       if (modo === 'enviar') setOk('Aviso na fila: o envio automático manda o e-mail em até 10 minutos.');
+      aoEnviado?.();
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
     } finally {
@@ -206,6 +217,131 @@ export function Liberacao() {
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
     }
+  }
+
+  const mensagens = (
+    <>
+      {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
+      {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
+    </>
+  );
+  const doFornecedor = avisos.filter((av) => av.alocacoes.some((id) => (alocacoes ?? []).some((a) => a.alocacao_id === id && a.empresa_id === fornecedor)));
+
+  if (fixo) {
+    return (
+      <div className="aviso-janela">
+        {mensagens}
+        {!alocacoes && !erro && <Carregando />}
+      {obra && fornecedor && (
+        <div className="aviso-janela-corpo">
+          <section>
+            <div className="barra-lista">
+              <h2 className="bloco-titulo">Liberados {mostrarAvisados ? '' : 'ainda sem aviso'}</h2>
+              <label className="opcao">
+                <input type="checkbox" checked={mostrarAvisados} onChange={(e) => setMostrarAvisados(e.target.checked)} />
+                <span>Mostrar também os já avisados</span>
+              </label>
+            </div>
+            {liberados.length === 0 ? (
+              <p className="vazio">Nenhum colaborador liberado {mostrarAvisados ? '' : 'sem aviso '}nesta obra.</p>
+            ) : (
+              <>
+                <div className="linha-botoes">
+                  <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => setSelecao(new Set(liberados.map((a) => a.alocacao_id)))}>
+                    Marcar todos ({liberados.length})
+                  </button>
+                  {selecao.size > 0 && (
+                    <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => setSelecao(new Set())}>
+                      Limpar
+                    </button>
+                  )}
+                </div>
+                <ul className="lista-marcar lista-alta">
+                  {liberados.map((a) => (
+                    <li key={a.alocacao_id}>
+                      <label>
+                        <input type="checkbox" checked={selecao.has(a.alocacao_id)} onChange={() => alternar(a.alocacao_id)} />
+                        <span>
+                          {a.colaborador}
+                          <small className="sub">
+                            {a.empresa}
+                            {a.validado_tst_em ? `, liberado em ${data(a.validado_tst_em)}` : ''}
+                            {avisados.has(a.alocacao_id) ? `, avisado em ${data(avisados.get(a.alocacao_id))}` : ''}
+                          </small>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <section>
+            <h2 className="bloco-titulo">E-mail</h2>
+            <div className="formulario formulario-largo">
+              <label className="campo">
+                <span>Para</span>
+                <input
+                  type="text"
+                  inputMode="email"
+                  placeholder="engenharia.obra@emais.com; tst.obra@emais.com"
+                  value={para}
+                  onChange={(e) => setPara(e.target.value)}
+                />
+                <small className="dica">
+                  Já vem com o e-mail cadastrado do fornecedor{emailsTst.length ? ' e do TST da obra' : ' (a obra não tem TST cadastrado)'}. Separe com ponto e vírgula; os extras ficam lembrados neste navegador.
+                </small>
+              </label>
+              <div className="linha-botoes">
+                <button type="button" className="botao" disabled={selecao.size === 0 || !!gerando} onClick={() => gerar('enviar')}>
+                  {gerando === 'enviar' ? 'Enviando' : `Enviar aviso com ${selecao.size} ${selecao.size === 1 ? 'colaborador' : 'colaboradores'}`}
+                </button>
+                <button type="button" className="botao botao-discreto" disabled={selecao.size === 0 || !!gerando} onClick={() => gerar('outlook')}>
+                  {gerando === 'outlook' ? 'Gerando' : 'Gerar para enviar pelo Outlook'}
+                </button>
+              </div>
+
+              {aviso && (
+                <div className="previa-email">
+                  <p><SituacaoEnvio av={aviso} aoReenviar={() => reenviar(aviso)} /></p>
+                  <p><span className="sub">Para</span> {aviso.destinatarios}</p>
+                  <p><span className="sub">Assunto</span> {aviso.assunto}</p>
+                  <pre>{aviso.corpo}</pre>
+                  <div className="linha-botoes">
+                    <a className="botao" href={linkOutlook(aviso.destinatarios ?? '', aviso.assunto, aviso.corpo)}>Abrir no Outlook</a>
+                    <button type="button" className="botao botao-secundario" onClick={() => copiarTexto(aviso.corpo).then(() => setOk('Texto copiado.')).catch(() => setErro('O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.'))}>
+                      Copiar texto
+                    </button>
+                    {!aviso.marcado_enviado_em && !aviso.situacao_envio && (
+                      <button type="button" className="botao botao-discreto" onClick={() => marcarEnviado(aviso)}>Marcar como enviado</button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+        {doFornecedor.length > 0 && (
+          <details className="ajuda">
+            <summary>Avisos anteriores deste fornecedor nesta obra ({doFornecedor.length})</summary>
+            <ul className="lista-simples">
+              {doFornecedor.map((av) => (
+                <li key={av.id}>
+                  <span>
+                    {data(av.gerado_em)}: {av.alocacoes.length} colaborador(es)
+                    <small className="sub"><SituacaoEnvio av={av} aoReenviar={() => reenviar(av)} /></small>
+                  </span>
+                  <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => setAviso(av)}>Ver e-mail</button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    );
   }
 
   return (
