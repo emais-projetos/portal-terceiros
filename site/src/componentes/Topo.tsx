@@ -190,6 +190,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
               { to: '/acessos', rotulo: 'Usuários', ativo: abaAcessos('usuarios') },
               { to: '/acessos?aba=regras', rotulo: 'Regras', ativo: abaAcessos('regras') },
               { to: '/acessos?aba=emails', rotulo: 'E-mails', ativo: abaAcessos('emails') },
+              { to: '/acessos?aba=etiquetas', rotulo: 'Etiquetas', ativo: abaAcessos('etiquetas') },
               { to: '/acessos?aba=exportar', rotulo: 'Exportar', ativo: abaAcessos('exportar'), contador: exportar },
             ],
           },

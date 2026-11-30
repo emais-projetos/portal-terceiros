@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type FormEvent
 import { useSearchParams } from 'react-router-dom';
 import { ModelosEmail, Regras } from './RegrasEmails';
 import { ExportacaoMensal } from './Exportacao';
+import { EtiquetasConfig } from '../suprimentos/Configuracao';
 import { Pagina, Mensagem } from '../../componentes/Pagina';
 import { Dialogo } from '../../componentes/Dialogo';
 import { Carregando } from '../../componentes/Carregando';
@@ -56,6 +57,7 @@ const ABAS = [
   ['usuarios', 'Usuários'],
   ['regras', 'Regras'],
   ['emails', 'E-mails'],
+  ['etiquetas', 'Etiquetas'],
   ['exportar', 'Exportar'],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
@@ -181,6 +183,8 @@ function TelaAcessos({ sup }: { sup: boolean }) {
           ? 'Prazos das cobranças, validade dos documentos, envio automático e assinatura dos e-mails.'
           : aba === 'emails'
             ? 'Os textos das cobranças. Os dados entram sozinhos nos campos entre chaves, e cada mudança salva vira uma nova revisão.'
+            : aba === 'etiquetas'
+              ? 'Etiquetas dos fornecedores, as mesmas que o Suprimentos usa.'
             : aba === 'exportar'
               ? 'Cópia completa do portal para guardar fora dele, uma vez por mês.'
             : `Quem entra no portal. ${semAcesso > 0 ? `${semAcesso} empresas ainda não têm acesso.` : 'Todas as empresas já têm acesso.'}`
@@ -198,6 +202,7 @@ function TelaAcessos({ sup }: { sup: boolean }) {
     >
       {aba === 'regras' && <Regras />}
       {aba === 'emails' && <ModelosEmail />}
+      {aba === 'etiquetas' && <EtiquetasConfig />}
       {aba === 'exportar' && <ExportacaoMensal />}
       {aba === 'usuarios' && (
         <>

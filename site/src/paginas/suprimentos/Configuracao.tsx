@@ -848,7 +848,7 @@ function EditarCategoria({ categoria, aoFechar, aoSalvar }: { categoria: Categor
 }
 
 // Etiquetas livres dos fornecedores: só para o Suprimentos e o administrativo organizarem e filtrarem a lista.
-function EtiquetasConfig() {
+export function EtiquetasConfig() {
   const [lista, setLista] = useState<Etiqueta[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
