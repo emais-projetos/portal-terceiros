@@ -3476,3 +3476,10 @@ button.celula:hover {
 @media (max-width: 760px) {
   .tabela .col-inteira { grid-column: 1 / -1; min-width: 0; }
 }
+
+/* Concluir análise: quem vai para o TST e quem continua com pendência */
+.conclusao-tst { border: 1px solid var(--linha); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; background: var(--superficie); }
+.conclusao-tst h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.conclusao-tst h3 + ul, .conclusao-tst ul { margin: 0 0 10px; padding-left: 18px; }
+.conclusao-tst li { margin-bottom: 4px; }
+.conclusao-tst li .sub { display: block; }

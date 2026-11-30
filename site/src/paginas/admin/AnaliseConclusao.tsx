@@ -5,8 +5,8 @@ import { mensagemDeErro } from '../../lib/supabase';
 import { formatarCnpj } from '../../lib/consultas';
 import { data, formatarCpf, hojeIso, somarDias } from '../../lib/formato';
 import {
-  NOMES_ENVIO_CONCLUSAO, concluirAnalise, lerHistoricoAnalises, lerPreviaConclusao,
-  type ConclusaoAnalise, type DocumentoAnalisado, type ParaConcluir, type PreviaConclusao,
+  NOMES_ENVIO_CONCLUSAO, concluirAnalise, lerHistoricoAnalises, lerPreviaConclusao, lerPreviaEnvioTst,
+  type ConclusaoAnalise, type DocumentoAnalisado, type ParaConcluir, type PreviaConclusao, type PreviaEnvioTst,
 } from '../../lib/admin';
 
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -58,14 +58,17 @@ export function AnalisesParaConcluir({ lista, aoConcluir }: { lista: ParaConclui
 
 function ConcluirDialogo({ empresa, aoFechar, aoConcluir }: { empresa: ParaConcluir | null; aoFechar: () => void; aoConcluir: (m: string) => void }) {
   const [previa, setPrevia] = useState<PreviaConclusao | null>(null);
+  const [tst, setTst] = useState<PreviaEnvioTst | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
     setPrevia(null);
+    setTst(null);
     setErro(null);
     if (!empresa) return;
     lerPreviaConclusao(empresa.empresa_id).then(setPrevia).catch((e) => setErro(mensagemDeErro(e as Error)));
+    lerPreviaEnvioTst(empresa.empresa_id).then(setTst).catch((e) => setErro(mensagemDeErro(e as Error)));
   }, [empresa]);
 
   async function concluir() {
@@ -74,10 +77,12 @@ function ConcluirDialogo({ empresa, aoFechar, aoConcluir }: { empresa: ParaConcl
     setErro(null);
     try {
       await concluirAnalise(empresa.empresa_id, previa.documentos);
+      const nTst = tst?.para_tst.length ?? 0;
+      const tstTexto = nTst ? ` ${plural(nTst, 'colaborador foi', 'colaboradores foram')} para a validação do TST.` : '';
       aoConcluir(
         previa.modelo_ativo
-          ? `Análise de ${empresa.empresa} concluída. O e-mail para ${previa.para} entrou na fila e sai na próxima passada do envio automático.`
-          : `Análise de ${empresa.empresa} concluída e registrada. O e-mail está desativado em Acessos > E-mails, então não foi para a fila.`,
+          ? `Análise de ${empresa.empresa} concluída. O e-mail para ${previa.para} entrou na fila e sai na próxima passada do envio automático.${tstTexto}`
+          : `Análise de ${empresa.empresa} concluída e registrada. O e-mail está desativado em Acessos > E-mails, então não foi para a fila.${tstTexto}`,
       );
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
@@ -90,9 +95,32 @@ function ConcluirDialogo({ empresa, aoFechar, aoConcluir }: { empresa: ParaConcl
     <Dialogo aberto={!!empresa} titulo={`Concluir análise: ${empresa?.empresa ?? ''}`} aoFechar={aoFechar}>
       <div className="formulario formulario-largo">
         {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
-        {!previa && !erro && <Carregando />}
-        {previa && (
+        {(!previa || !tst) && !erro && <Carregando />}
+        {previa && tst && (
           <>
+            <div className="conclusao-tst">
+              <h3>Vão para o TST da obra <span className="sub">{tst.para_tst.length}</span></h3>
+              {tst.para_tst.length === 0 ? (
+                <p className="dica">Nenhum colaborador com todos os documentos obrigatórios aprovados.</p>
+              ) : (
+                <ul>
+                  {tst.para_tst.map((c, i) => (
+                    <li key={i}>{c.colaborador}<small className="sub">{c.obra}{c.funcao ? ` · ${c.funcao}` : ''}</small></li>
+                  ))}
+                </ul>
+              )}
+              {tst.com_pendencia.length > 0 && (
+                <>
+                  <h3>Continuam com pendência <span className="sub">{tst.com_pendencia.length}</span></h3>
+                  <ul>
+                    {tst.com_pendencia.map((c, i) => (
+                      <li key={i}>{c.colaborador}<small className="sub">{c.obra} · falta: {c.documentos.join(', ')}</small></li>
+                    ))}
+                  </ul>
+                  <p className="dica">Para liberar com pendência a pedido da engenharia, use Colaboradores.</p>
+                </>
+              )}
+            </div>
             <p className="dica">
               {plural(previa.documentos.length, 'documento analisado', 'documentos analisados')}: {plural(previa.aprovados, 'colaborador aprovado', 'colaboradores aprovados')}
               {previa.devolvidos ? `, ${plural(previa.devolvidos, 'com correção', 'com correção')}` : ''}.
@@ -204,7 +232,7 @@ export function HistoricoAnalises({ recarregarEm }: { recarregarEm: number }) {
                   <strong>{c.empresa}</strong>
                   <small className="sub">
                     Concluída em {dataHora(c.concluida_em)}{c.quem ? ` por ${c.quem}` : ''}. {plural(c.colaboradores, 'colaborador', 'colaboradores')},{' '}
-                    {plural(c.aprovados, 'aprovado', 'aprovados')}{c.devolvidos ? `, ${plural(c.devolvidos, 'com correção', 'com correção')}` : ''}. Para {c.para}.
+                    {plural(c.aprovados, 'aprovado', 'aprovados')}{c.devolvidos ? `, ${plural(c.devolvidos, 'com correção', 'com correção')}` : ''}.{c.enviados_tst ? ` ${plural(c.enviados_tst, 'enviado', 'enviados')} ao TST.` : ''} Para {c.para}.
                   </small>
                   {aberta === c.id && (
                     <>

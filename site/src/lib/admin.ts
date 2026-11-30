@@ -919,6 +919,7 @@ export type ConclusaoAnalise = {
   aprovados: number;
   devolvidos: number;
   colaboradores: number;
+  enviados_tst?: number;
   para: string;
   assunto: string;
   corpo: string;
@@ -958,6 +959,18 @@ export async function lerParaConcluir(): Promise<ParaConcluir[]> {
   return (data ?? []) as ParaConcluir[];
 }
 
+// Quem vai para o TST ao concluir (sem documento obrigatório pendente) e quem continua com pendência.
+export type PreviaEnvioTst = {
+  para_tst: { colaborador: string; funcao: string | null; obra: string }[];
+  com_pendencia: { colaborador: string; obra: string; documentos: string[] }[];
+};
+export async function lerPreviaEnvioTst(empresaId: string): Promise<PreviaEnvioTst> {
+  const { data, error } = await supabase.rpc('previa_envio_tst', { p_empresa: empresaId });
+  if (error) throw error;
+  const d = (data ?? {}) as Partial<PreviaEnvioTst>;
+  return { para_tst: d.para_tst ?? [], com_pendencia: d.com_pendencia ?? [] };
+}
+
 export async function lerPreviaConclusao(empresaId: string): Promise<PreviaConclusao> {
   const { data, error } = await supabase.rpc('previa_conclusao_analise', { p_empresa: empresaId });
   if (error) throw error;
@@ -990,7 +1003,7 @@ export async function lerHistoricoAnalises(desde: string): Promise<{ documentos:
       .limit(3000),
     supabase
       .from('analises_conclusoes')
-      .select('id, empresa_id, concluida_em, concluida_por, aprovados, devolvidos, colaboradores, para, assunto, corpo, situacao_envio, enviado_em, envio_erro, envio_teste, empresas(razao_social)')
+      .select('id, empresa_id, concluida_em, concluida_por, aprovados, devolvidos, colaboradores, enviados_tst, para, assunto, corpo, situacao_envio, enviado_em, envio_erro, envio_teste, empresas(razao_social)')
       .gte('concluida_em', desde)
       .order('concluida_em', { ascending: false })
       .limit(500),

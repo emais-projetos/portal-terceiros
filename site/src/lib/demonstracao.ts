@@ -494,6 +494,15 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
       base(12, 'MI ALVENARIA LTDA', 'homologada', -50, { homologada_em: d(-18), eventos: [ev('homologacao_enviada', -40), ev('homologacao_devolvida', -35, 'CRF do FGTS vencida'), ev('homologacao_enviada', -25), ev('homologada', -18)], documentos_devolvidos: [{ documento: 'CRF: certidão de regularidade do FGTS', motivo: 'Vencida', em: d(-35) }] }),
     ];
   },
+  analises_para_concluir: () => [{ empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', cnpj: '11111111000191', colaboradores: 3, aprovados: 7, devolvidos: 1, desde: dias(-1), na_fila: 0, tem_email: true }],
+  previa_conclusao_analise: () => ({
+    para: 'contato@eletrica.exemplo', assunto: 'Análise dos documentos: ELÉTRICA EXEMPLO LTDA', documentos: ['x'], aprovados: 2, devolvidos: 1, colaboradores: 3, modelo_ativo: true, na_fila: 0,
+    corpo: 'Olá,\n\nConcluímos a análise dos documentos enviados no portal.\n\nPrecisa corrigir:\n- CARLOS FICTÍCIO LIMA: NR-35 (devolvido: certificado sem carga horária)\n\nAprovados:\n- JOÃO EXEMPLO DA SILVA\n- PEDRO MODELO SOUZA',
+  }),
+  previa_envio_tst: () => ({
+    para_tst: [{ colaborador: 'JOÃO EXEMPLO DA SILVA', funcao: 'Eletricista', obra: 'RESIDENCIAL EXEMPLO' }, { colaborador: 'PEDRO MODELO SOUZA', funcao: 'Ajudante', obra: 'RESIDENCIAL EXEMPLO' }],
+    com_pendencia: [{ colaborador: 'CARLOS FICTÍCIO LIMA', obra: 'LOTEAMENTO DEMONSTRAÇÃO', documentos: ['NR-35', 'ASO'] }],
+  }),
   medicoes_em_aberto_fornecedor: (_m, a) =>
     vMedicoes.filter((x) => x.empresa_id === a.p_empresa && x.status !== 'aprovada').map((x) => ({ id: x.id, obra_id: x.obra_id, obra: x.obra, competencia: x.competencia, status: x.status, em_atraso: x.em_atraso })),
   lista_etiquetas_fornecedor: () => [

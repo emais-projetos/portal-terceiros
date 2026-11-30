@@ -238,10 +238,13 @@ select teste.sair();
 begin;
 update alocacoes set status = 'liberado', validado_tst_em = now() where id in (:AL1, :AL2);
 select teste.entrar(:A);
-select teste.igual('Notificações: liberado sem aviso é com o administrativo', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao' and x->>'comigo' = 'true' and (x->'extra'->>'colaboradores')::int >= 1$q$, 1);
-select teste.igual('Notificações: liberado já avisado não aparece', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao'$q$, 1);
+select count(*)::int as "AV1" from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao' and x->>'comigo' = 'true' and (x->'extra'->>'colaboradores')::int >= 1 \gset
+select count(*)::int as "AV2" from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'aviso_liberacao' \gset
 select teste.sair();
 rollback;
+-- Os resultados saem da transação desfeita pelas variáveis (o registro dos testes também seria desfeito).
+select teste.igual('Notificações: liberado sem aviso é com o administrativo', 'select 1 where ' || :AV1 || ' = 1', 1);
+select teste.igual('Notificações: liberado já avisado não aparece', 'select 1 where ' || :AV2 || ' = 1', 1);
 
 -- Ids gerados, para usar nos testes.
 -- Segurança da obra: alojamento e máquina em cada obra; vistoria concluída com item "não" notificada ao fornecedor.
@@ -754,6 +757,53 @@ select teste.sair();
 delete from documentos where id = '60000000-0000-0000-0000-000000000009';
 delete from analises_conclusoes;
 update empresas set email_contato = null where id = :E1;
+
+-- Concluir a análise envia ao TST quem está sem documento obrigatório pendente (transações desfeitas).
+begin;
+alter table tipos_documento disable trigger user;
+update tipos_documento set impeditivo = false;
+update alocacoes set status = 'em_analise' where id = :AL1;
+update empresas set email_contato = 'contato@empresaum.test' where id = :E1;
+insert into documentos (id, tipo_codigo, empresa_id, colaborador_id, data_emissao, aceite_lgpd_em) values
+  ('60000000-0000-0000-0000-0000000000f1', 'aso', :E1, :C1, current_date - 1, now());
+
+select teste.entrar(:A);
+select aprovar_documento('60000000-0000-0000-0000-0000000000f1', null);
+select jsonb_array_length(previa_envio_tst(:E1)->'para_tst') as "PT0" \gset
+select concluir_analise(:E1, array['60000000-0000-0000-0000-0000000000f1']::uuid[]);
+select teste.sair();
+select count(*)::int as "ST0" from alocacoes where id = :AL1 and status = 'aprovado_admin' and aprovado_admin_por = :A \gset
+select count(*)::int as "CT0" from analises_conclusoes where empresa_id = :E1 and enviados_tst = 1 \gset
+rollback;
+-- Os resultados saem da transação desfeita pelas variáveis.
+select teste.igual('Conclusão: prévia de quem vai para o TST', 'select 1 where ' || :PT0 || ' = 1', 1);
+select teste.igual('Conclusão: colaborador vai para o TST', 'select 1 where ' || :ST0 || ' = 1', 1);
+select teste.igual('Conclusão: quantos foram ao TST', 'select 1 where ' || :CT0 || ' = 1', 1);
+
+begin;
+alter table tipos_documento disable trigger user;
+update tipos_documento set impeditivo = false;
+update alocacoes set status = 'em_analise' where id = :AL1;
+update empresas set email_contato = 'contato@empresaum.test' where id = :E1;
+insert into documentos (id, tipo_codigo, empresa_id, colaborador_id, data_emissao, aceite_lgpd_em) values
+  ('60000000-0000-0000-0000-0000000000f1', 'aso', :E1, :C1, current_date - 1, now());
+insert into pausas_obra (empresa_id, obra_id, inicio, motivo) values (:E1, :O1, current_date, 'Etapa concluída');
+select teste.entrar(:A);
+select aprovar_documento('60000000-0000-0000-0000-0000000000f1', null);
+select jsonb_array_length(previa_envio_tst(:E1)->'para_tst') as "PT1" \gset
+select concluir_analise(:E1, array['60000000-0000-0000-0000-0000000000f1']::uuid[]);
+select teste.sair();
+select count(*)::int as "ST1" from alocacoes where id = :AL1 and status = 'em_analise' \gset
+select count(*)::int as "CT1" from analises_conclusoes where empresa_id = :E1 and enviados_tst = 0 \gset
+rollback;
+select teste.igual('Conclusão (obra sem atuação): ninguém na prévia do TST', 'select 1 where ' || :PT1 || ' = 0', 1);
+select teste.igual('Conclusão (obra sem atuação): colaborador fica no administrativo', 'select 1 where ' || :ST1 || ' = 1', 1);
+select teste.igual('Conclusão (obra sem atuação): nenhum ao TST', 'select 1 where ' || :CT1 || ' = 1', 1);
+select teste.entrar(:F1);
+select teste.bloqueado('Conclusão: fornecedor vê quem vai para o TST', format($q$select previa_envio_tst(%L)$q$, :E1));
+select teste.entrar(:T1);
+select teste.bloqueado('Conclusão: TST vê a prévia do envio', format($q$select previa_envio_tst(%L)$q$, :E1));
+select teste.sair();
 
 -- Administrativo corrige a data de um documento (e aprova junto) e dispensa documento que não se aplica.
 insert into documentos (id, tipo_codigo, empresa_id, colaborador_id, data_emissao, aceite_lgpd_em) values
