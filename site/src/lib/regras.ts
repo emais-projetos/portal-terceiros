@@ -23,9 +23,6 @@ const CHAVES: Record<keyof Regras, string> = {
 
 let atuais: Regras = REGRAS_PADRAO;
 
-// As últimas regras lidas (ou as padrão, antes da primeira leitura).
-export const regrasAtuais = () => atuais;
-
 export async function lerRegras(): Promise<Regras> {
   const { data, error } = await supabase.from('parametros').select('chave, valor').in('chave', Object.values(CHAVES));
   if (error) throw error;

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mensagem } from '../../componentes/Pagina';
 import { Carregando } from '../../componentes/Carregando';
 import { mensagemDeErro } from '../../lib/supabase';
-import { esquecerContagem } from '../../lib/cobrancas';
 import {
   lerHistoricoRegras, lerHistoricoValidades, lerParametros, lerRegras, lerValidades, salvarParametro, salvarValidade,
   type MudancaRegra, type MudancaValidade, type Parametro, type Regras as RegrasCobranca, type ValidadeDocumento,
@@ -30,7 +29,6 @@ export function Regras() {
       setValidades(v);
       setHistorico({ regras: hr, validades: hv });
       setRegras(r);
-      esquecerContagem();
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
     }
@@ -253,7 +251,6 @@ export function ModelosEmail() {
       const [m, r] = await Promise.all([lerModelos(), lerRegras()]);
       setModelos(m);
       setRegras(r);
-      esquecerContagem();
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
     }

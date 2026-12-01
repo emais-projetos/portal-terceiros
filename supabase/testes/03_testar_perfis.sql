@@ -430,7 +430,6 @@ begin
   perform teste.bloqueado(t, $q$select conferir_colaborador_medicao(id, '{}'::jsonb, situacao) from medicoes_colaboradores limit 1$q$);
   perform teste.bloqueado(t, $q$select concluir_conferencia_medicao('$q$ || teste.id('M1') || $q$')$q$);
   perform teste.bloqueado(t, $q$select combinar_prazo_medicao('$q$ || teste.id('M1') || $q$', current_date + 30, 'x')$q$);
-  perform teste.bloqueado(t, $q$select registrar_cobranca_medicao(array['$q$ || teste.id('M1') || $q$']::uuid[])$q$);
   perform teste.bloqueado(t, $q$select registrar_download(array['70000000-0000-0000-0000-000000000001']::uuid[])$q$);
   perform teste.bloqueado(t, $q$select registrar_download_medicao(array[gen_random_uuid()])$q$);
   perform teste.bloqueado(t, $q$select conferir_encerramento_obra('10000000-0000-0000-0000-000000000001')$q$);
@@ -439,7 +438,6 @@ begin
   if teste.linhas($q$update obras set situacao = 'encerrada', ativa = false$q$) > 0 then perform teste.falha(t, 'encerra obra direto na tabela'); end if;
 
   t := 'Fornecedor: funções com dados de outra empresa';
-  perform teste.bloqueado(t, $q$select informar_contrato('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'x')$q$);
   perform teste.bloqueado(t, $q$select pedir_obra('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', null, null)$q$);
   perform teste.bloqueado(t, $q$select corrigir_colaborador('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002', 'X', '22222222222', null, null)$q$);
   perform teste.bloqueado(t, $q$select desligar_colaborador('40000000-0000-0000-0000-000000000002', current_date, false)$q$);
@@ -455,7 +453,6 @@ begin
 
   -- Funções que o fornecedor pode usar, mas que só mexem no que é dele.
   t := 'Fornecedor: funções liberadas';
-  perform teste.bloqueado(t, $q$select informar_contrato('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'CT-1A')$q$);
   perform teste.permitido(t, $q$select painel_obra('10000000-0000-0000-0000-000000000001')$q$);
   -- Mesmo informando a conversa de outra pessoa, a mensagem cai na conversa do próprio fornecedor.
   perform enviar_mensagem('teste de conversa alheia', teste.id('CV2'));
@@ -773,10 +770,17 @@ select teste.igual('Medição: envio automático no histórico', format($q$selec
 select teste.entrar(:A);
 select teste.igual('Medição: administrativo é notificado', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'medicao_conferir' and x->>'ref' = %L and x->>'comigo' = 'true'$q$, :'MA'), 1);
 select teste.sair();
+update medicoes_itens set status = 'aprovado' where medicao_id = :'MA';
+update medicoes_itens set status = 'devolvido', motivo_devolucao = 'Arquivo do mês errado' where medicao_id = :'MA' and tipo_codigo = (select codigo from tipos_medicao where ativo and impeditivo order by ordem limit 1);
+select teste.entrar(:A);
+select concluir_conferencia_medicao(:'MA');
+select teste.sair();
+select teste.igual('Medição: devolução manda o e-mail com a pendência pela fila', format($q$select 1 from envios_fila where tipo = 'medicao_devolvida' and chave like 'medicao-conferida-%s-%%' and corpo like '%%Arquivo do mês errado%%'$q$, :'MA'), 1);
 select teste.entrar(:F1);
 select teste.igual('Medição: fornecedor não recebe a notificação de conferir', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'medicao_conferir'$q$, 0);
 select teste.sair();
 delete from eventos where registro_id = :'MA';
+delete from envios_fila where chave like 'medicao-conferida-' || :'MA' || '-%';
 delete from medicoes where id = :'MA';
 
 -- Concluir a análise envia ao TST quem está sem documento obrigatório pendente (transações desfeitas).
@@ -1274,7 +1278,6 @@ select teste.entrar(:F1);
 select teste.igual('Homologação: outro fornecedor não vê', format($q$select 1 from homologacao_documentos where empresa_id = %L union all select 1 from homologacoes where empresa_id = %L$q$, :'EH', :'EH'), 0);
 select teste.bloqueado('Homologação: outro fornecedor não envia documento', format($q$select enviar_documento_homologacao(%L, 'cnd_federal', current_date, '[{"caminho":"%s/h/1/a.pdf"}]')$q$, :'EH', :'EH'));
 select teste.igual('Suprimentos: fornecedor não lê os modelos de e-mail', $q$select 1 from modelos_email$q$, 0);
-select teste.bloqueado('Contrato: fornecedor não informa mais o contrato', format($q$select informar_contrato(%L, %L, 'X')$q$, :E1, :O1));
 select teste.sair();
 
 -- Suprimentos analisa
@@ -1332,7 +1335,6 @@ select teste.sair();
 
 -- Administrativo libera
 select teste.entrar(:A);
-select teste.igual('Liberação: aparece para o administrativo', format($q$select 1 from fornecedores_para_liberar() where empresa_id = %L$q$, :'EH'), 1);
 select teste.igual('Notificações: liberar o portal é com o administrativo', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'liberar_portal' and x->>'empresa_id' = %L and x->>'comigo' = 'true' and x->>'obra' = 'OBRA NOVE'$q$, :'EH'), 1);
 select liberar_portal_fornecedor(:'EH');
 select teste.igual('Notificações: liberado sai da lista', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'empresa_id' = %L and x->>'tipo' in ('liberar_portal', 'registrar_contrato')$q$, :'EH'), 0);

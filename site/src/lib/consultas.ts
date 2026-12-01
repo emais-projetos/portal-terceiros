@@ -64,12 +64,6 @@ export function resumirPorObra(linhas: LinhaAlocacao[]): ResumoObra[] {
   return [...porObra.values()].sort((a, b) => a.obra.localeCompare(b.obra, 'pt-BR'));
 }
 
-export async function lerMinhasEmpresas(): Promise<{ razao_social: string; cnpj: string }[]> {
-  const { data, error } = await supabase.from('empresas').select('razao_social, cnpj').order('razao_social');
-  if (error) throw error;
-  return data ?? [];
-}
-
 export function formatarCnpj(cnpj: string): string {
   return cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 }

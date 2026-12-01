@@ -42,7 +42,7 @@ async function lerTudo(montar) {
 async function lerAlocacoes() {
   return lerTudo(
     (inicio, fim) => supabase.from("v_alocacoes_resumo").select(
-      "alocacao_id, status, obra_id, obra, colaborador_id, colaborador, funcao, empresa_id, empresa, inicio_conferencia, aprovado_admin_em, validado_tst_em, data_integracao, vencimento_integracao, impeditivos_pendentes, pendentes_adm, pendentes_sst, devolvidos, em_analise, a_vencer, bloqueado, bloqueio_motivo, pendencia_prazo"
+      "alocacao_id, status, obra_id, obra, colaborador_id, colaborador, funcao, empresa_id, empresa, inicio_conferencia, aprovado_admin_em, validado_tst_em, data_integracao, vencimento_integracao, impeditivos_pendentes, pendentes_adm, pendentes_sst, devolvidos, em_analise, a_vencer, bloqueado, bloqueio_motivo, pendencia_prazo, em_pausa"
     ).order("alocacao_id").range(inicio, fim)
   );
 }

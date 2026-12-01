@@ -386,11 +386,6 @@ export async function combinarPrazo(medicaoId: string, dataIso: string | null, o
   if (error) throw error;
 }
 
-export async function registrarCobranca(ids: string[]) {
-  const { error } = await supabase.rpc('registrar_cobranca_medicao', { p_medicoes: ids });
-  if (error) throw error;
-}
-
 function limparParaNome(texto: string): string {
   return texto.replace(/[\\/]+/g, '-').replace(/[:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
 }

@@ -380,6 +380,19 @@ const NOMES_COBRANCA: Record<string, string> = {
   retencao_obra: 'Aviso de retenção à obra',
   vencimento_documento: 'Documentos vencendo',
   integracao_documentos: 'Integração parada',
+  medicao_aprovada: 'Medição aprovada',
+  medicao_devolvida: 'Medição devolvida para correção',
+  aviso_liberacao: 'Aviso de liberação',
+  analise_documentos: 'Análise de documentos concluída',
+  analise_aprovada: 'Análise de documentos: tudo aprovado',
+  convite_acesso: 'Convite de acesso',
+  convite_homologacao: 'Homologação: convite',
+  homologacao_correcoes: 'Homologação: correções',
+  homologacao_aprovada: 'Homologação aprovada',
+  homologacao_reprovada: 'Homologação reprovada',
+  portal_liberado: 'Portal liberado',
+  certidao_vencida: 'Certidão vencida',
+  ajuda: 'Ajuda',
 };
 
 // Cobranças enviadas: só histórico. Quem manda é o envio automático (n8n), no calendário de Acessos > Regras.
@@ -387,10 +400,10 @@ function HistoricoCobrancas({ aoErro, aoOk }: { aoErro: (m: string) => void; aoO
   const [lista, setLista] = useState<CobrancaEnviada[] | null>(null);
   const [cfg, setCfg] = useState<{ testePara: string; pausado: boolean } | null>(null);
   const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
-  const [busca, setBusca] = useState('');
-  const [so, setSo] = useState<'todas' | 'erro'>('todas');
-  // "Ver o e-mail" abre o e-mail numa tela própria (?email=), com Voltar para a lista.
+  // "Ver o e-mail" abre o e-mail numa tela própria (?email=), com Voltar para a lista. ?busca= vem da tela de Medição.
   const [params, setParams] = useSearchParams();
+  const [busca, setBusca] = useState(() => params.get('busca') ?? '');
+  const [so, setSo] = useState<'todas' | 'erro'>('todas');
   const emailId = params.get('email');
   const abrirEmail = (id: string | null) => {
     const p = new URLSearchParams(params);

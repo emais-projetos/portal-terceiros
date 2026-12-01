@@ -507,14 +507,6 @@ export async function abrirArquivoHomologacao(caminho: string) {
 
 // ---------------------------------------------------------------- Administrativo
 
-export type FornecedorParaLiberar = { empresa_id: string; razao_social: string; cnpj: string; homologada_em: string; obras: string[]; email: string | null };
-
-export async function lerParaLiberar(): Promise<FornecedorParaLiberar[]> {
-  const { data, error } = await supabase.rpc('fornecedores_para_liberar');
-  if (error) throw error;
-  return (data ?? []) as FornecedorParaLiberar[];
-}
-
 export async function liberarPortal(empresaId: string) {
   const { error } = await supabase.rpc('liberar_portal_fornecedor', { p_empresa: empresaId });
   if (error) throw error;

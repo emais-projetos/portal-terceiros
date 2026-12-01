@@ -5,22 +5,19 @@ import { Dialogo } from '../../componentes/Dialogo';
 import { AbasMedicao, HistoricoMedicao } from './HistoricoMedicao';
 import { Carregando } from '../../componentes/Carregando';
 import { DialogoDispensa, type AlvoDispensa } from '../../componentes/DispensaMedicao';
-import { mensagemDeErro, enderecoDoSite } from '../../lib/supabase';
-import { useSessao } from '../../lib/sessao';
+import { mensagemDeErro } from '../../lib/supabase';
 import { formatarCnpj } from '../../lib/consultas';
-import { data, hojeIso, tamanhoArquivo } from '../../lib/formato';
+import { data, tamanhoArquivo } from '../../lib/formato';
 import { prazoDe } from '../../lib/regras';
-import { AVISO_PORTAL, assinatura as linhasAssinatura, guardarDestinatariosObra, lerAssinatura, lerDestinatariosObra, mesBarra, nomeLegivel, type Assinatura } from '../../lib/cobrancas';
-import { copiarTexto, lerAlocacoes, lerEmpresasSemMensal, linkOutlook, type AlocacaoResumo } from '../../lib/admin';
+import { lerAlocacoes, lerEmpresasSemMensal, type AlocacaoResumo } from '../../lib/admin';
 import {
   CHAVES_CONFERENCIA, abrirArquivoMedicao, arquivosAtuais, avaliarItem, baixarArquivoMedicao, baixarMedicao, competenciaPadrao,
   concluirConferencia, conferirColaborador, lerMedicao, lerMedicoes, lerTiposMedicao, lerTodasMedicoes, mesCurto, mesPorExtenso, nomeArquivoMedicao,
-  combinarPrazo, desfazerDispensa, registrarCobranca, rotuloMedicao, seloDeMedicao, rotuloConferencia, rotuloSituacaoColaborador, rotuloStatusItem, seloItem,
+  combinarPrazo, desfazerDispensa, rotuloMedicao, seloDeMedicao, rotuloConferencia, rotuloSituacaoColaborador, rotuloStatusItem, seloItem,
   type ChaveConferencia, type DetalheMedicao, type ItemMedicao, type LinhaColaborador, type Marcacao, type Medicao,
   type SituacaoColaborador, type TipoMedicao,
 } from '../../lib/medicao';
 
-const CHAVE_DESTINO = 'portal-terceiros:retencao:';
 // Filtro "Todos os meses": medições do portal desde março de 2026.
 const TODOS = 'todos';
 const INICIO_PAINEL = '2026-03-01';
@@ -28,22 +25,6 @@ const INICIO_PAINEL = '2026-03-01';
 async function lerDoPainel(competencia: string): Promise<Medicao[]> {
   if (competencia !== TODOS) return lerMedicoes({ competencia });
   return (await lerTodasMedicoes()).filter((m) => m.competencia >= INICIO_PAINEL);
-}
-
-function lerDestino(obraId: string): string {
-  try {
-    return window.localStorage.getItem(CHAVE_DESTINO + obraId) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function guardarDestino(obraId: string, valor: string) {
-  try {
-    window.localStorage.setItem(CHAVE_DESTINO + obraId, valor);
-  } catch {
-    // sem armazenamento no navegador: segue sem lembrar
-  }
 }
 
 // Meses com medição: de março de 2026 (início do controle) até o mês atual.
@@ -73,21 +54,17 @@ type Filtro = 'todas' | 'em_analise' | 'pendente' | 'retidas' | 'aprovadas' | 'd
 type NaoIniciada = { empresa_id: string; empresa: string; obra_id: string; obra: string; liberados: number };
 
 function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: (mes: string) => void }) {
-  const { usuario } = useSessao();
   const [medicoes, setMedicoes] = useState<Medicao[] | null>(null);
   const [alocacoes, setAlocacoes] = useState<AlocacaoResumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [busca, setBusca] = useState('');
-  const [selecao, setSelecao] = useState<Set<string>>(new Set());
-  const [retencao, setRetencao] = useState(false);
   const [selecaoNI, setSelecaoNI] = useState<Set<string>>(new Set());
   const [dispensa, setDispensa] = useState<AlvoDispensa[] | null>(null);
 
   useEffect(() => {
     setMedicoes(null);
-    setSelecao(new Set());
     setSelecaoNI(new Set());
     lerDoPainel(competencia)
       .then(setMedicoes)
@@ -160,66 +137,12 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
     return !t || n.empresa.toLowerCase().includes(t) || n.obra.toLowerCase().includes(t);
   });
 
-  const cobraveis = visiveis.filter((m) => m.status !== 'aprovada' && m.status !== 'em_analise');
-  const selecionadas = (medicoes ?? []).filter((m) => selecao.has(m.id));
-
-  function alternar(idM: string) {
-    setSelecao((s) => {
-      const n = new Set(s);
-      if (n.has(idM)) n.delete(idM);
-      else n.add(idM);
-      return n;
-    });
-  }
-
-  async function cobrar(lista: Medicao[]) {
-    setErro(null);
-    const emails = [...new Set(lista.flatMap((m) => (m.email_cobranca ?? '').split(/[;,\s]+/).filter((e) => e.includes('@'))))];
-    if (emails.length === 0) {
-      setErro('As empresas selecionadas não têm e-mail de cobrança cadastrado.');
-      return;
-    }
-    const meses = [...new Set(lista.map((m) => m.competencia))].sort();
-    const mes = meses.map((c) => mesPorExtenso(c)).join(', ');
-    const prazo = meses.length === 1 ? data(lista[0].prazo) : 'o dia 25 do mês seguinte a cada mês trabalhado';
-    const assunto = `Medição de ${mes}: documentos pendentes`;
-    const corpo = [
-      'Olá,',
-      '',
-      `A medição de ${mes} da sua empresa ainda não foi aprovada pela Emais: falta enviar documentos ou corrigir o que foi devolvido.`,
-      '',
-      `O prazo de entrega é ${prazo}. Sem a medição aprovada, o pagamento fica retido.`,
-      '',
-      `Para ver exatamente o que falta e enviar, entre no Portal de Terceiros, em Medição: ${enderecoDoSite}medicao`,
-      '',
-      'Obrigado,',
-      usuario?.nome ?? '',
-      'Grupo Emais',
-    ].join('\n');
-    // Em cópia oculta: cada fornecedor não vê o e-mail dos outros.
-    const link = `mailto:?bcc=${emails.join(';')}&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-    window.location.href = link;
-    try {
-      await registrarCobranca(lista.map((m) => m.id));
-      setOk(`Cobrança aberta no Outlook para ${lista.length} ${lista.length === 1 ? 'empresa' : 'empresas'}. A data da cobrança ficou registrada.`);
-      setSelecao(new Set());
-      setMedicoes(await lerDoPainel(competencia));
-    } catch (e) {
-      setErro(mensagemDeErro(e as Error));
-    }
-  }
-
   const carregando = !medicoes || !alocacoes;
 
   return (
     <Pagina
       titulo="Medição mensal"
       apoio="Conferência do F.48 enviado por obra, até o dia 25 do mês seguinte ao trabalhado."
-      acoes={
-        <button type="button" className="botao botao-secundario" onClick={() => setRetencao(true)} disabled={carregando || competencia === TODOS}>
-          Aviso de retenção
-        </button>
-      }
       abas={<AbasMedicao atual="mes" />}
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
@@ -271,26 +194,10 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
 
           {filtro !== 'nao_iniciadas' && (
             <section className="bloco">
-              {cobraveis.length > 0 && (
-                <div className="barra-lista">
-                  <span className="dica">
-                    {selecao.size > 0 ? `${selecao.size} ${selecao.size === 1 ? 'selecionada' : 'selecionadas'}` : 'Marque as empresas para cobrar de uma vez.'}
-                  </span>
-                  <span className="linha-botoes">
-                    <button type="button" className="botao botao-discreto botao-pequeno" onClick={() => setSelecao(new Set(cobraveis.map((m) => m.id)))}>
-                      Marcar as {cobraveis.length} com pendência
-                    </button>
-                    <button type="button" className="botao botao-pequeno" disabled={selecionadas.length === 0} onClick={() => cobrar(selecionadas)}>
-                      Cobrar por e-mail
-                    </button>
-                  </span>
-                </div>
-              )}
               <div className="tabela-rolagem">
                 <table className="tabela tabela-lista tabela-densa tabela-medicao">
                   <thead>
                     <tr>
-                      <th scope="col"><span className="sr">Marcar</span></th>
                       <th scope="col">Empresa</th>
                       <th scope="col">Obra</th>
                       {competencia === TODOS && <th scope="col">Mês</th>}
@@ -304,16 +211,11 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
                   <tbody>
                     {visiveis.length === 0 && (
                       <tr>
-                        <td colSpan={competencia === TODOS ? 9 : 8} className="vazio-linha">Nenhuma medição neste filtro.</td>
+                        <td colSpan={competencia === TODOS ? 8 : 7} className="vazio-linha">Nenhuma medição neste filtro.</td>
                       </tr>
                     )}
                     {visiveis.map((m) => (
                       <tr key={m.id}>
-                        <td>
-                          {m.status !== 'aprovada' && m.status !== 'em_analise' && (
-                            <input type="checkbox" aria-label={`Marcar ${m.empresa}`} checked={selecao.has(m.id)} onChange={() => alternar(m.id)} />
-                          )}
-                        </td>
                         <th scope="row">
                           {m.empresa}
                           <small className="sub">{formatarCnpj(m.cnpj)}{!m.email_cobranca && <span className="texto-alerta"> · sem e-mail</span>}</small>
@@ -332,7 +234,11 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
                           {m.primeiro_envio_em && <small className={m.entregue_no_prazo ? 'sub' : 'sub texto-alerta'}>{m.entregue_no_prazo ? 'no prazo' : 'fora do prazo'}</small>}
                         </td>
                         <td className="num quebra" data-rotulo="O que falta">{oQueFalta(m)}</td>
-                        <td className="num" data-rotulo="Cobrança">{m.ultima_cobranca_em ? data(m.ultima_cobranca_em) : <span className="sub">Nunca</span>}</td>
+                        <td className="num" data-rotulo="Cobrança">
+                          {m.ultima_cobranca_em ? (
+                            <Link className="link-acao" title="Ver o e-mail em Notificações > Cobranças enviadas" to={`/notificacoes?ver=cobrancas&busca=${encodeURIComponent(m.empresa)}`}>{data(m.ultima_cobranca_em)}</Link>
+                          ) : <span className="sub">Nenhuma</span>}
+                        </td>
                         <td className="acoes">
                           <Link className={m.status === 'em_analise' ? 'botao botao-pequeno' : 'botao botao-secundario botao-pequeno'} to={`/medicao?m=${m.id}&mes=${competencia}`}>
                             {m.status === 'em_analise' ? 'Conferir' : 'Abrir'}
@@ -443,33 +349,10 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
         }}
       />
 
-      <AvisoRetencao
-        aberto={retencao}
-        aoFechar={() => setRetencao(false)}
-        competencia={competencia}
-        medicoes={medicoes ?? []}
-        naoIniciadas={naoIniciadas}
-        assinatura={usuario?.nome ?? ''}
-        aoCopiar={() => setOk('Texto copiado.')}
-      />
     </Pagina>
   );
 }
 
-// E-mail de OK da competência para o fornecedor (abre no Outlook).
-function linkAprovacao(m: Medicao): string {
-  const mes = mesPorExtenso(m.competencia);
-  const corpo = [
-    'Olá,',
-    '',
-    `A mensal trabalhista de ${mes}${m.obra ? ` da obra ${m.obra}` : ''} foi conferida e aprovada pela Emais. Não há pendências nesta competência.`,
-    '',
-    `Os próximos envios continuam pelo Portal de Terceiros: ${enderecoDoSite}medicao`,
-    '',
-    'Atenciosamente,',
-  ].join('\n');
-  return linkOutlook(m.email_cobranca ?? '', `Mensal trabalhista aprovada · ${m.obra ? `${m.obra} · ` : ''}${mes}`, corpo);
-}
 
 
 function ordemPainel(m: Medicao): number {
@@ -491,110 +374,6 @@ function oQueFalta(m: Medicao): string {
   return partes.join(', ');
 }
 
-// ---------------------------------------------------------------- Aviso de retenção para a engenharia da obra
-
-function AvisoRetencao({
-  aberto, aoFechar, competencia, medicoes, naoIniciadas, assinatura: nomeAssinatura, aoCopiar,
-}: {
-  aberto: boolean;
-  aoFechar: () => void;
-  competencia: string;
-  medicoes: Medicao[];
-  naoIniciadas: NaoIniciada[];
-  assinatura: string;
-  aoCopiar: () => void;
-}) {
-  const obras = useMemo(() => {
-    const m = new Map<string, string>();
-    medicoes.forEach((x) => x.obra_id && x.obra && m.set(x.obra_id, x.obra));
-    naoIniciadas.forEach((x) => m.set(x.obra_id, x.obra));
-    return [...m.entries()].sort(([, a], [, b]) => a.localeCompare(b, 'pt-BR'));
-  }, [medicoes, naoIniciadas]);
-  const [obra, setObra] = useState('');
-  const [para, setPara] = useState('');
-  const [contato, setContato] = useState<Assinatura>({ setor: 'Gente e Gestão', contato: '' });
-
-  useEffect(() => {
-    if (aberto && !obra && obras.length > 0) setObra(obras[0][0]);
-    if (aberto) lerAssinatura().then(setContato).catch(() => undefined);
-  }, [aberto, obra, obras]);
-
-  useEffect(() => {
-    if (obra) lerDestinatariosObra(obra).then((v) => setPara(v || lerDestino(obra))).catch(() => setPara(lerDestino(obra)));
-  }, [obra]);
-
-  const hoje = hojeIso();
-  const nomeObra = nomeLegivel(obras.find(([id]) => id === obra)?.[1] ?? '');
-  const daObra = medicoes.filter((m) => m.obra_id === obra);
-  const combinada = (m: Medicao) => !!m.prazo_combinado && m.prazo_combinado >= hoje;
-  const reter = [
-    ...daObra.filter((m) => m.status !== 'aprovada' && !combinada(m)).map((m) => ({ empresa: m.empresa, motivo: m.status === 'em_analise' ? 'em conferência na Emais' : 'documentos pendentes' })),
-    ...naoIniciadas.filter((n) => n.obra_id === obra).map((n) => ({ empresa: n.empresa, motivo: 'medição não enviada' })),
-  ].sort((a, b) => a.empresa.localeCompare(b.empresa, 'pt-BR'));
-  const aguardando = daObra.filter((m) => m.status !== 'aprovada' && combinada(m));
-  const aprovadas = daObra.filter((m) => m.status === 'aprovada' && !m.dispensada_em);
-  const dispensadas = daObra.filter((m) => m.dispensada_em);
-  const mes = mesBarra(competencia);
-  const mesNome = mes.split('/')[0];
-  const assunto = `${nomeObra}: reter pagamento de ${reter.length} ${reter.length === 1 ? 'empresa' : 'empresas'} (medição de ${mes})`;
-  const corpo = [
-    'Olá,',
-    '',
-    reter.length > 0
-      ? `As empresas abaixo não regularizaram a medição de ${mes}. Ação: não liberar o pagamento de ${mesNome} dessas empresas até novo aviso.`
-      : `Na obra ${nomeObra}, nenhuma empresa precisa ter o pagamento de ${mesNome} retido.`,
-    ...(reter.length ? ['', 'Reter pagamento:', ...reter.map((x) => `- ${nomeLegivel(x.empresa, true)}: ${x.motivo}`)] : []),
-    ...(aprovadas.length ? ['', 'Liberadas para pagamento:', ...aprovadas.map((m) => `- ${nomeLegivel(m.empresa, true)}`)] : []),
-    ...(dispensadas.length ? ['', 'Dispensadas da medição no mês (sem documentos a apresentar):', ...dispensadas.map((m) => `- ${nomeLegivel(m.empresa, true)}${m.motivo_dispensa ? `: ${m.motivo_dispensa}` : ''}`)] : []),
-    ...(aguardando.length
-      ? ['', 'Aguardando data combinada com o fornecedor (ainda não reter):', ...aguardando.map((m) => `- ${nomeLegivel(m.empresa, true)}: envio combinado até ${data(m.prazo_combinado).slice(0, 5)}`)]
-      : []),
-    '',
-    'Assim que cada empresa for aprovada, enviamos a liberação.',
-    ...linhasAssinatura(nomeAssinatura, contato),
-  ].join('\n');
-
-  return (
-    <Dialogo aberto={aberto} titulo="Aviso de retenção para a obra" aoFechar={aoFechar} largura="larga">
-      <div className="formulario formulario-largo">
-        <div className="grade-2">
-          <label className="campo">
-            <span>Obra</span>
-            <select value={obra} onChange={(e) => setObra(e.target.value)}>
-              {obras.map(([id, nome]) => (
-                <option key={id} value={id}>{nome}</option>
-              ))}
-            </select>
-          </label>
-          <label className="campo">
-            <span>Para (engenharia da obra)</span>
-            <input type="text" value={para} onChange={(e) => setPara(e.target.value)} placeholder="engenheiro@emais.com; adm.obra@emais.com" />
-          </label>
-        </div>
-        <div className="previa-email">
-          <p><span className="sub">Assunto</span> {assunto}</p>
-          <pre>{corpo}</pre>
-          <div className="linha-botoes">
-            <a
-              className="botao"
-              href={linkOutlook(para, assunto, corpo)}
-              onClick={() => {
-                guardarDestino(obra, para.trim());
-                guardarDestinatariosObra(obra, para).catch(() => undefined);
-              }}
-            >
-              Abrir no Outlook
-            </a>
-            <button type="button" className="botao botao-secundario" onClick={() => copiarTexto(corpo).then(aoCopiar).catch(() => undefined)}>
-              Copiar texto
-            </button>
-          </div>
-        </div>
-        <p className="dica">Os destinatários de cada obra ficam guardados para os próximos meses.</p>
-      </div>
-    </Dialogo>
-  );
-}
 
 // ---------------------------------------------------------------- Conferência de uma medição
 
@@ -602,7 +381,6 @@ const CICLO: (Marcacao | undefined)[] = [undefined, 'ok', 'pendente', 'na'];
 const SIMBOLO: Record<Marcacao, string> = { ok: 'OK', pendente: 'Pend.', na: 'N/A' };
 
 function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
-  const { usuario } = useSessao();
   const [detalhe, setDetalhe] = useState<DetalheMedicao | null>(null);
   const [tipos, setTipos] = useState<TipoMedicao[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -610,7 +388,6 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [devolvendo, setDevolvendo] = useState<{ item: ItemMedicao; tipo: TipoMedicao } | null>(null);
   const [baixando, setBaixando] = useState(false);
-  const [cobranca, setCobranca] = useState(false);
   const [dispensa, setDispensa] = useState<AlvoDispensa[] | null>(null);
 
   const carregar = useCallback(async () => {
@@ -776,8 +553,8 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
           <dd>{m.email_cobranca ?? 'Não cadastrado'}</dd>
         </div>
         <div>
-          <dt>Última cobrança</dt>
-          <dd>{m.ultima_cobranca_em ? data(m.ultima_cobranca_em) : 'Nunca'}</dd>
+          <dt>Última cobrança automática</dt>
+          <dd>{m.ultima_cobranca_em ? <Link className="link-acao" to={`/notificacoes?ver=cobrancas&busca=${encodeURIComponent(m.empresa)}`}>{data(m.ultima_cobranca_em)}</Link> : 'Nenhuma'}</dd>
         </div>
         {m.observacao && (
           <div>
@@ -988,7 +765,7 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
           <p className="apoio">
             {emAnalise > 0
               ? `Faltam ${emAnalise} ${emAnalise === 1 ? 'item' : 'itens'} para conferir antes de concluir.`
-              : 'Ao concluir, aprova se nada faltar; se faltar, volta para o fornecedor.'}
+              : 'Ao concluir, aprova se nada faltar; se faltar, volta para o fornecedor. O e-mail sai sozinho pelo envio automático.'}
           </p>
           <div className="linha-botoes">
             <button
@@ -998,23 +775,14 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
               onClick={() =>
                 executar('concluir', async () => {
                   const novo = await concluirConferencia(m.id);
-                  if (novo === 'pendente_fornecedor') setCobranca(true);
-                  setOk(novo === 'aprovada' ? 'Medição aprovada. Use "Avisar o fornecedor da aprovação" para mandar o OK da competência.' : 'Conferência concluída. A medição voltou para o fornecedor com as pendências.');
+                  setOk(novo === 'aprovada'
+                    ? 'Medição aprovada. O e-mail de aprovação entrou no envio automático.'
+                    : 'Conferência concluída. A medição voltou para o fornecedor, e o e-mail com as pendências entrou no envio automático.');
                 })
               }
             >
               Concluir conferência
             </button>
-            {m.status !== 'aprovada' && (
-              <button type="button" className="botao botao-secundario" onClick={() => setCobranca(true)}>
-                Cobrar o fornecedor
-              </button>
-            )}
-            {m.status === 'aprovada' && (
-              <a className="botao botao-secundario" href={linkAprovacao(m)}>
-                Avisar o fornecedor da aprovação
-              </a>
-            )}
           </div>
         </section>
       ) : null}
@@ -1039,22 +807,6 @@ function DetalheAdmin({ id, aoVoltar }: { id: string; aoVoltar: () => void }) {
         }}
       />
 
-      <Cobranca
-        aberto={cobranca}
-        aoFechar={() => setCobranca(false)}
-        detalhe={detalhe}
-        tipos={tipos}
-        assinatura={usuario?.nome ?? ''}
-        aoAbrir={async () => {
-          try {
-            await registrarCobranca([m.id]);
-            await carregar();
-          } catch (e) {
-            setErro(mensagemDeErro(e as Error));
-          }
-        }}
-        aoCopiar={() => setOk('Texto copiado.')}
-      />
     </Pagina>
   );
 }
@@ -1128,113 +880,6 @@ function Devolucao({ alvo, aoFechar, aoDevolver }: { alvo: { item: ItemMedicao; 
           </div>
         </form>
       )}
-    </Dialogo>
-  );
-}
-
-function Cobranca({
-  aberto, aoFechar, detalhe, tipos, assinatura: nomeAssinatura, aoAbrir, aoCopiar,
-}: {
-  aberto: boolean;
-  aoFechar: () => void;
-  detalhe: DetalheMedicao;
-  tipos: TipoMedicao[];
-  assinatura: string;
-  aoAbrir: () => void;
-  aoCopiar: () => void;
-}) {
-  const [contato, setContato] = useState<Assinatura>({ setor: 'Gente e Gestão', contato: '' });
-  useEffect(() => {
-    if (aberto) lerAssinatura().then(setContato).catch(() => undefined);
-  }, [aberto]);
-
-  const { medicao: m, itens, colaboradores } = detalhe;
-  const hoje = hojeIso();
-  const itemPorTipo = new Map(itens.map((i) => [i.tipo_codigo, i]));
-  const faltando = tipos
-    .map((t) => ({ t, i: itemPorTipo.get(t.codigo) }))
-    .filter(({ i }) => i && (i.status === 'nao_enviado' || i.status === 'devolvido'))
-    .map(({ t, i }) => `- ${t.item}. ${t.nome}${i!.status === 'devolvido' ? ` (devolvido${i!.motivo_devolucao ? `: ${i!.motivo_devolucao.toLowerCase()}` : ''}; corrija no portal)` : ''}`);
-  const pendentes = colaboradores
-    .map((l) => ({ l, ks: CHAVES_CONFERENCIA.filter((k) => l.conferencia[k] === 'pendente') }))
-    .filter((x) => x.ks.length > 0)
-    .map(({ l, ks }) => `- ${nomeLegivel(l.nome)}: ${ks.map((k) => rotuloConferencia[k].toLowerCase()).join(', ')}`);
-  const empresa = nomeLegivel(m.empresa, true);
-  const mes = mesBarra(m.competencia);
-  const mesNome = mes.split('/')[0];
-  const limite = m.prazo_combinado && m.prazo_combinado > m.tolerancia ? m.prazo_combinado : m.tolerancia;
-  const fase = hoje <= m.prazo ? 'no_prazo' : hoje <= limite ? 'atraso' : 'retida';
-  const oQue = [
-    m.obra ? `Obra ${nomeLegivel(m.obra)}` : 'Medição do mês',
-    ...(faltando.length >= 12 ? ['- Medição não enviada'] : faltando),
-    ...(pendentes.length ? ['', 'Colaboradores com pendência (corrija no portal):', ...pendentes] : []),
-    ...(faltando.length === 0 && pendentes.length === 0 ? ['- Documentos enviados, falta clicar em Enviar para conferência'] : []),
-  ];
-  const passos = [
-    `1. Acesse ${enderecoDoSite}medicao`,
-    `2. Abra ${mes}, envie ou corrija os itens acima e clique em Enviar para conferência.`,
-    '3. A Emais confere em até 3 dias úteis.',
-  ];
-  const assunto =
-    fase === 'no_prazo'
-      ? `Medição de ${mes}: envio até ${data(m.prazo).slice(0, 5)}, ${empresa}`
-      : fase === 'atraso'
-        ? `Medição de ${mes} em atraso: envie até ${data(limite).slice(0, 5)} para evitar a retenção do pagamento, ${empresa}`
-        : `Pagamento retido: medição de ${mes} pendente, ${empresa}`;
-  const abertura =
-    fase === 'no_prazo'
-      ? [`A medição de ${mes} deve ser enviada pelo Portal de Terceiros até ${data(m.prazo)}. Conferimos o que já foi enviado e ainda falta:`]
-      : fase === 'atraso'
-        ? [`O prazo da medição de ${mes} terminou em ${data(m.prazo)} e ainda faltam documentos. Para que o pagamento de ${mesNome} não seja retido, regularize pelo portal até ${data(limite)}.`]
-        : [`A medição de ${mes} não foi regularizada até ${data(limite)}. Como os itens abaixo continuam pendentes, o pagamento de ${mesNome} está retido.`];
-  const impacto =
-    fase === 'no_prazo'
-      ? [`Se a medição não for apresentada no prazo, o pagamento de ${mesNome} pode ser retido.`]
-      : fase === 'atraso'
-        ? [
-            `Pedimos que responda este e-mail informando a data em que os documentos serão enviados no portal.`,
-            '',
-            `Se não for regularizado até ${data(limite)}:`,
-            `- o pagamento de ${mesNome} fica retido até a aprovação da medição;`,
-            '- a engenharia da obra é avisada da retenção;',
-            '- o atraso fica registrado no histórico de entregas da empresa, considerado na avaliação de fornecedores da Emais.',
-          ]
-        : ['O pagamento é liberado assim que a medição for aprovada. O atraso fica registrado no histórico de entregas da empresa, considerado na avaliação de fornecedores da Emais.'];
-  const corpo = [
-    `Olá, equipe da ${empresa},`,
-    '',
-    ...abertura,
-    '',
-    'O que falta:',
-    ...oQue,
-    '',
-    ...impacto,
-    '',
-    'Como regularizar:',
-    ...passos,
-    '',
-    AVISO_PORTAL,
-    ...linhasAssinatura(nomeAssinatura, contato),
-  ].join('\n');
-
-  return (
-    <Dialogo aberto={aberto} titulo="Cobrar o fornecedor" aoFechar={aoFechar} largura="larga">
-      <div className="formulario formulario-largo">
-        <div className="previa-email">
-          <p><span className="sub">Para</span> {m.email_cobranca ?? 'sem e-mail cadastrado'}</p>
-          <p><span className="sub">Assunto</span> {assunto}</p>
-          <pre>{corpo}</pre>
-          <div className="linha-botoes">
-            <a className="botao" href={linkOutlook(m.email_cobranca ?? '', assunto, corpo)} onClick={aoAbrir}>
-              Abrir no Outlook
-            </a>
-            <button type="button" className="botao botao-secundario" onClick={() => copiarTexto(corpo).then(aoCopiar).catch(() => undefined)}>
-              Copiar texto
-            </button>
-          </div>
-        </div>
-        <p className="dica">Ao abrir no Outlook, a data da cobrança fica registrada.</p>
-      </div>
     </Dialogo>
   );
 }

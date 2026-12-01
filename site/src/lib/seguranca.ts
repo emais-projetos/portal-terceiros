@@ -457,10 +457,6 @@ export async function comprimirFoto(arquivo: File, lado = 1600): Promise<Blob> {
   }
 }
 
-export function itensRespondidos(itens: { status: string | null }[]) {
-  return itens.filter((i) => i.status).length;
-}
-
 // Mesma regra de app.seg_nota (planilha NR-18), para mostrar a nota antes de concluir.
 export function notaPrevia(itens: { status: string | null }[]) {
   const sim = itens.filter((i) => i.status === 'sim').length;
@@ -692,12 +688,6 @@ export async function salvarModelo(m: { codigo: string | null; grupo: Modelo['gr
   });
   if (error) throw error;
   return data as { codigo: string; versao: number };
-}
-
-export async function contarNcsParaAvaliar(): Promise<number> {
-  const { count, error } = await supabase.from('seg_nao_conformidades').select('id', { count: 'exact', head: true }).eq('situacao', 'respondida');
-  if (error) throw error;
-  return count ?? 0;
 }
 
 export const NOMES_GRUPO = { alojamento: 'Alojamento', canteiro: 'Canteiro', maquina: 'Máquina' } as const;

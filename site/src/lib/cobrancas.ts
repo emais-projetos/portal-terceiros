@@ -146,8 +146,6 @@ export function nomeLegivel(texto: string, empresa = false): string {
     .join(' ');
 }
 
-export const AVISO_PORTAL = 'Importante: documentos e correções são recebidos somente pelo portal. Arquivos enviados por e-mail não são considerados na conferência.';
-
 export function assinatura(nome: string, a: Assinatura): string[] {
   return ['', 'Atenciosamente,', ...(nome ? [nome] : []), `${a.setor} | Grupo Emais`, ...(a.contato ? [a.contato] : [])];
 }
@@ -750,49 +748,11 @@ export async function montarFila(nome: string, hoje = hojeIso()): Promise<Fila> 
   };
 }
 
-let cacheContagem: { valor: number; em: number } | null = null;
-
-export async function contarCobrancas(nome: string): Promise<number> {
-  if (cacheContagem && Date.now() - cacheContagem.em < 5 * 60000) return cacheContagem.valor;
-  const fila = await montarFila(nome);
-  cacheContagem = { valor: fila.cobrancas.length, em: Date.now() };
-  return cacheContagem.valor;
-}
-
-export function esquecerContagem() {
-  cacheContagem = null;
-}
-
-export async function registrarCobrancas(lista: Cobranca[], situacao: 'aberta_no_outlook' | 'dispensada', para?: Map<string, string>) {
-  const linhas = lista.flatMap((c) => c.registros.map((r) => ({ ...r, situacao, destinatarios: para?.get(c.chave) ?? c.para, assunto: c.assunto })));
-  for (let i = 0; i < linhas.length; i += 500) {
-    const { error } = await supabase.from('cobrancas').upsert(linhas.slice(i, i + 500), { onConflict: 'tipo,referencia', ignoreDuplicates: true });
-    if (error) throw error;
-  }
-  const medicoes = situacao === 'aberta_no_outlook' ? lista.flatMap((c) => c.medicoes) : [];
-  if (medicoes.length > 0) {
-    const { error } = await supabase.rpc('registrar_cobranca_medicao', { p_medicoes: medicoes });
-    if (error) throw error;
-  }
-  esquecerContagem();
-}
-
-export async function guardarDestinatariosObra(obraId: string, emails: string) {
-  const { error } = await supabase.from('obras').update({ emails_engenharia: emails.trim() || null }).eq('id', obraId);
-  if (error) throw error;
-}
-
 export async function lerAssinatura(): Promise<Assinatura> {
   const { data: d, error } = await supabase.from('parametros').select('chave, valor').in('chave', ['cobranca_setor', 'cobranca_contato']);
   if (error) throw error;
   const p = new Map((d ?? []).map((x) => [x.chave as string, x.valor as string]));
   return { setor: p.get('cobranca_setor') ?? 'Gente e Gestão', contato: p.get('cobranca_contato') ?? '' };
-}
-
-export async function lerDestinatariosObra(obraId: string): Promise<string> {
-  const { data: d, error } = await supabase.from('obras').select('emails_engenharia').eq('id', obraId).single();
-  if (error) throw error;
-  return (d?.emails_engenharia as string | null) ?? '';
 }
 
 export async function guardarAssinatura(a: Assinatura) {
@@ -803,28 +763,6 @@ export async function guardarAssinatura(a: Assinatura) {
     const { error } = await supabase.from('parametros').update({ valor }).eq('chave', chave);
     if (error) throw error;
   }
-  esquecerContagem();
-}
-
-// Títulos dos grupos da aba Cobranças, com os dias das Regras.
-export function titulosGrupo(r: Regras): Record<TipoCobranca, { titulo: string; apoio: string }> {
-  return {
-    lembrete_medicao: { titulo: `Medição: lembrete (dia ${r.diaLembrete})`, apoio: `Empresas que ainda não enviaram a medição do mês. O prazo é o dia ${r.diaPrazo}.` },
-    notificacao_medicao: {
-      titulo: `Medição: notificação de atraso (dia ${r.diaPrazo + 1})`,
-      apoio: `Prazo vencido: tolerância de ${r.diasTolerancia} dias e pedido de retorno com a data de envio. Quando o fornecedor responder, registre a data combinada na medição.`,
-    },
-    cobranca_medicao: { titulo: 'Medição: pagamento retido', apoio: 'Passou a tolerância (ou a data combinada) e a medição continua pendente.' },
-    retencao_obra: { titulo: 'Medição: aviso de retenção para as obras', apoio: 'Para a engenharia de cada obra, com quem reter, quem está liberado e quem tem data combinada.' },
-    vencimento_documento: {
-      titulo: 'Documentos vencendo dos liberados',
-      apoio: `Documentos que vencem em até ${r.primeiroAviso} dias, em até ${r.segundoAviso} dias ou que já venceram. Cada documento entra uma vez por faixa.`,
-    },
-    integracao_documentos: {
-      titulo: 'Integração: colaboradores sem liberação (semanal)',
-      apoio: `Toda segunda-feira: colaboradores cadastrados com documento obrigatório faltando ou devolvido, parado há ${r.diasParado} dias úteis ou mais.`,
-    },
-  };
 }
 
 // Histórico das cobranças (Notificações > Cobranças enviadas): o que o envio automático mandou e o que foi aberto no Outlook.

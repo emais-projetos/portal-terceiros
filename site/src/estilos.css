@@ -451,14 +451,6 @@ h2 {
   border-bottom: 3px solid var(--petroleo);
 }
 
-.topo-linha {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 32px;
-}
-
 .menu {
   display: flex;
   gap: 4px;
@@ -498,35 +490,6 @@ h2 {
   font-size: 0.8rem;
   font-weight: 700;
   text-align: center;
-}
-
-.topo-marca {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--fonte-titulo);
-  font-weight: 700;
-  font-size: 1.2rem;
-  color: var(--petroleo);
-}
-
-.topo-usuario {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.topo-nome {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.topo-nome small {
-  font-weight: 400;
-  color: var(--suave);
 }
 
 .conteudo {
@@ -588,19 +551,6 @@ h2 {
   border-radius: 2px;
 }
 
-.cor-liberado {
-  background: var(--petroleo);
-}
-.cor-pendencia {
-  background: var(--ambar);
-}
-.cor-analise {
-  background: var(--analise);
-}
-.cor-fornecedor {
-  background: var(--fornecedor);
-}
-
 .tabela-rolagem {
   overflow-x: auto;
   background: var(--superficie);
@@ -656,11 +606,6 @@ h2 {
 
 .zero {
   color: #a6b4c2;
-}
-
-.col-barra {
-  width: 34%;
-  min-width: 160px;
 }
 
 .barra {
@@ -1277,20 +1222,6 @@ span.sub {
   display: block;
 }
 
-.grupo-colaborador + .grupo-colaborador {
-  margin-top: 20px;
-}
-
-.grupo-colaborador h3 {
-  font-family: var(--fonte);
-  font-size: 1.05rem;
-  margin: 0 0 8px;
-}
-
-.grupo-colaborador h3 .sub {
-  margin-top: 2px;
-}
-
 .area-arquivo {
   position: relative;
   display: flex;
@@ -1720,19 +1651,6 @@ a.celula:hover {
   flex-basis: 100%;
 }
 
-.faixa-aviso {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 16px;
-  padding: 8px 16px;
-  background: #fbefd2;
-  color: #6b4a00;
-  font-weight: 500;
-  border-top: 1px solid #f0dca8;
-}
-
 .ajuda {
   margin-top: 8px;
   font-size: 0.92rem;
@@ -1748,16 +1666,6 @@ a.celula:hover {
   margin: 6px 0 0;
 }
 
-.lista-cobrancas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  align-items: start;
-  gap: 12px;
-}
-
 .cobranca {
   display: flex;
   flex-direction: column;
@@ -1769,39 +1677,11 @@ a.celula:hover {
   min-width: 0;
 }
 
-.cobranca-topo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cobranca-assunto {
-  margin: 0;
-  font-weight: 600;
-}
-
-.cobranca-assunto .sub {
-  display: inline;
-  margin-right: 6px;
-}
-
 .cobranca details summary {
   cursor: pointer;
   color: var(--petroleo);
   font-weight: 600;
   font-size: 0.92rem;
-}
-
-.cobranca-texto {
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  font-family: var(--fonte);
-  font-size: 0.9rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: #fbfcfe;
-  border-left: 3px solid var(--petroleo);
-  border-radius: 4px;
 }
 
 /* Celular */
@@ -1813,10 +1693,6 @@ a.celula:hover {
   .barras li {
     grid-template-columns: 1fr;
     gap: 4px;
-  }
-
-  .lista-cobrancas {
-    grid-template-columns: 1fr;
   }
 
   .tabela-historico tbody th,
@@ -1896,16 +1772,8 @@ a.celula:hover {
     padding: 24px 20px;
   }
 
-  .topo-linha {
-    padding: 10px 16px;
-  }
-
   .menu {
     padding: 0 8px;
-  }
-
-  .topo-marca span {
-    display: none;
   }
 
   .conteudo {
@@ -1968,13 +1836,6 @@ a.celula:hover {
     color: var(--suave);
     font-weight: 400;
     text-align: left;
-  }
-
-  .tabela .col-barra {
-    grid-column: 1 / -1;
-    width: auto;
-    min-width: 0;
-    margin-top: 6px;
   }
 
   .tabela tfoot tr {
@@ -2486,12 +2347,6 @@ button.celula:hover {
 }
 
 /* Cobranças: uma linha por fornecedor */
-.calendario-cobrancas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 28px;
-  margin-bottom: 8px;
-}
 
 .contagem-emails {
   display: inline-flex;
@@ -2503,51 +2358,6 @@ button.celula:hover {
   white-space: nowrap;
   background: #e6f0ef;
   color: var(--petroleo);
-}
-
-.cobranca-para {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 20px;
-  padding-top: 12px;
-}
-
-.cobranca-para .campo {
-  flex: 1 1 320px;
-  max-width: 520px;
-}
-
-.tarefa-cobranca .linha-botoes {
-  margin: 0;
-}
-
-.cobranca-assunto-linha {
-  font-size: 0.85rem;
-  color: var(--suave);
-}
-
-.cobranca-ver {
-  flex: 1 1 100%;
-}
-
-.cobranca-ver summary {
-  cursor: pointer;
-  color: var(--petroleo);
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.filtros-cobrancas {
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-
-.filtros-cobrancas .campo-busca {
-  flex: 1 1 240px;
-  max-width: 320px;
 }
 
 /* Situação das obras: empresas dentro da linha da obra */
@@ -2597,7 +2407,6 @@ button.celula:hover {
   gap: 6px;
   font-size: 0.9rem;
 }
-
 
 /* Acessos: abas Usuários, Regras e E-mails */
 .abas-botoes button {
@@ -3423,13 +3232,11 @@ button.celula:hover {
 @media (min-width: 761px) { .tabela-medicao tbody th .sub { white-space: nowrap; } .tabela-medicao tbody th { min-width: 250px; } }
 
 /* Notificações: cobranças e aviso de liberação */
-.notif-cobranca .notificacao-tipo { color: #8a4b00; }
-.notif-cobranca.notificacao-comigo { border-left-color: var(--ambar); }
+
 .notificacao-urgente { margin-left: 8px; text-transform: none; letter-spacing: 0; vertical-align: 1px; }
 .aviso-janela { display: flex; flex-direction: column; gap: 14px; }
 .aviso-janela-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-.janela-cobranca { padding: 0; border: 0; background: none; }
-.janela-cobranca .calendario-cobrancas { margin-top: 14px; }
+
 @media (max-width: 760px) { .aviso-janela-corpo { grid-template-columns: 1fr; } }
 
 /* E-mail de cobrança aberto (Notificações > Cobranças enviadas) */
@@ -3443,7 +3250,6 @@ button.celula:hover {
   .email-cartao { padding: 16px; }
   .email-dados { grid-template-columns: 1fr; }
 }
-
 
 /* Etiquetas livres dos fornecedores (uso interno) */
 .etiquetas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -3483,7 +3289,6 @@ button.celula:hover {
 .conclusao-tst h3 + ul, .conclusao-tst ul { margin: 0 0 10px; padding-left: 18px; }
 .conclusao-tst li { margin-bottom: 4px; }
 .conclusao-tst li .sub { display: block; }
-
 
 /* Segurança da obra > Ações: o texto da situação quebra linha em vez de vazar */
 .tabela-acoes td, .tabela-acoes th { white-space: normal; }

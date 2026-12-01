@@ -179,11 +179,6 @@ export async function responderPedidoObra(pedidoId: string, aprovar: boolean, mo
   if (error) throw error;
 }
 
-export async function informarContrato(empresaId: string, obraId: string, numero: string) {
-  const { error } = await supabase.rpc('informar_contrato', { p_empresa: empresaId, p_obra: obraId, p_numero: numero });
-  if (error) throw error;
-}
-
 // Contratos das obras de cada empresa do fornecedor.
 export async function lerContratos(): Promise<Map<string, string | null>> {
   const { data, error } = await supabase.from('empresas_obras').select('empresa_id, obra_id, numero_contrato').eq('ativo', true);

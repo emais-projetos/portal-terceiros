@@ -28,7 +28,9 @@ export type TipoModelo =
   | 'homologacao_aprovada'
   | 'homologacao_reprovada'
   | 'portal_liberado'
-  | 'certidao_vencida';
+  | 'certidao_vencida'
+  | 'medicao_aprovada'
+  | 'medicao_devolvida';
 
 export type Modelo = {
   tipo: TipoModelo;
@@ -113,6 +115,7 @@ export const CAMPOS: Record<string, { descricao: string; exemplo: string }> = {
   '{obras}': { descricao: 'Obras liberadas para o fornecedor, uma por linha', exemplo: '- Residencial Jardim' },
   '{observacao}': { descricao: 'Observação do Suprimentos na devolução (some quando não tem)', exemplo: 'Observação do Suprimentos: confira o endereço.' },
   '{mes}': { descricao: 'Mês da medição com o ano', exemplo: 'outubro/2026' },
+  '{pendencias}': { descricao: 'Itens da medição devolvidos ou faltando, com o motivo, e colaboradores com pendência', exemplo: '- 2. Cartão de ponto assinado: arquivo do mês errado\n- JOAO DA SILVA: ponto, VT' },
   '{mes_nome}': { descricao: 'Só o nome do mês', exemplo: 'outubro' },
   '{prazo}': { descricao: 'Prazo de entrega da medição', exemplo: '25/11/2026' },
   '{prazo_curto}': { descricao: 'Prazo sem o ano', exemplo: '25/11' },
