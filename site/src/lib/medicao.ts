@@ -125,6 +125,10 @@ export const seloItem: Record<StatusItem, string> = {
   nao_aplica: 'selo-doc-dispensado',
 };
 
+// Pronta para enviar: o fornecedor mandou tudo, mas ainda não clicou em "Enviar para conferência" (mesma regra do banco).
+export const prontaParaEnviar = (m: { status: StatusMedicao; itens_pendentes: number; itens_em_analise: number; qtd_colaboradores?: number | null }) =>
+  (m.status === 'aberta' || m.status === 'pendente_fornecedor') && m.itens_pendentes === 0 && m.itens_em_analise > 0 && (m.qtd_colaboradores ?? 0) > 0;
+
 // Situação para mostrar: a dispensada aparece como tal, não como aprovada.
 export const rotuloMedicao = (m: { status: StatusMedicao; dispensada_em?: string | null; dispensada?: boolean }) =>
   m.dispensada_em || m.dispensada ? 'Dispensada' : rotuloStatusMedicao[m.status];

@@ -3483,3 +3483,17 @@ button.celula:hover {
 .conclusao-tst h3 + ul, .conclusao-tst ul { margin: 0 0 10px; padding-left: 18px; }
 .conclusao-tst li { margin-bottom: 4px; }
 .conclusao-tst li .sub { display: block; }
+
+/* Medição pronta e não enviada: faixa no topo da medição e balão nas outras telas do fornecedor */
+.faixa-enviar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.balao-medicao {
+  position: fixed; right: 20px; bottom: 76px; z-index: 39;
+  width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+  background: #fff8e6; border: 1px solid #ead9a6; border-left: 4px solid #d9a400; border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(30, 45, 60, 0.22); color: var(--tinta);
+}
+.balao-medicao .linha-botoes { margin-top: 4px; }
+@media (max-width: 720px) {
+  .balao-medicao { right: 16px; left: 16px; width: auto; bottom: 70px; }
+}

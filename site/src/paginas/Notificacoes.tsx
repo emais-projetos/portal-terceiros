@@ -36,6 +36,8 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   aviso_liberacao: 'notif-portal',
   pedido_obra: 'notif-pedido',
   volta_prevista: 'notif-pedido',
+  medicao_conferir: 'notif-contrato',
+  medicao_pronta: 'notif-pedido',
   ajuda: 'notif-ajuda',
 };
 
@@ -108,6 +110,7 @@ export function Notificacoes() {
 
   function acoes(n: Notificacao) {
     const ficha = n.empresa_id ? <Link className="botao botao-secundario botao-pequeno" to={linkFicha(perfil, n.empresa_id)}>Abrir ficha</Link> : null;
+    if (!n.comigo && n.tipo === 'medicao_pronta' && perfil === 'admin') return <Link className="botao botao-secundario botao-pequeno" to={`/medicao?m=${n.ref}`}>Ver medição</Link>;
     if (!n.comigo) return n.tipo === 'ajuda' ? null : perfil === 'admin' || perfil === 'suprimentos' ? ficha : null;
     switch (n.tipo) {
       case 'validar_sst':
@@ -142,6 +145,10 @@ export function Notificacoes() {
             {n.tipo === 'registrar_contrato' && ficha}
           </>
         );
+      case 'medicao_conferir':
+        return <Link className="botao botao-pequeno" to={`/medicao?m=${n.ref}`}>Conferir</Link>;
+      case 'medicao_pronta':
+        return <Link className="botao botao-pequeno" to={`/medicao?m=${n.ref}`}>Abrir e enviar</Link>;
       case 'volta_prevista':
         return n.empresa_id ? <Link className="botao botao-pequeno" to={linkFicha(perfil, n.empresa_id, 'obras')}>Ver obras</Link> : null;
       case 'aviso_liberacao':

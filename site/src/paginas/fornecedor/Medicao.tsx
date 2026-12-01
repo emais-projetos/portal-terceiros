@@ -237,6 +237,9 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
     .filter((c) => c.empresa_id === m.empresa_id && c.situacao === 'ativo' && !naLista.has(c.id))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const comPendencia = linhas.filter((l) => Object.values(l.conferencia).includes('pendente'));
+  // Mandou tudo e ainda não enviou: o botão aparece também no topo, e o portal avisa se ele sair sem enviar.
+  const pronta = editavel && faltando.length === 0 && linhas.length > 0 && itens.some((i) => i.status === 'em_analise');
+  const enviar = () => executar('enviar', () => enviarMedicao(m.id), 'Medição enviada para a conferência da Emais.');
 
   const grupos: { titulo: string; dica: string; tipos: TipoMedicao[] }[] = [
     { titulo: 'Documentos dos colaboradores', dica: 'A Emais confere nome por nome com a lista abaixo.', tipos: tipos.filter((t) => t.coletivo) },
@@ -261,6 +264,18 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
+      <AvisarAoSair ativo={pronta} />
+
+      {pronta && (
+        <div className="aviso aviso-alerta faixa-enviar">
+          <span>
+            <strong>Tudo pronto: falta enviar para a conferência da Emais.</strong> Enquanto não enviar, a Emais não recebe os documentos desta medição.
+          </span>
+          <button type="button" className="botao" disabled={ocupado === 'enviar'} onClick={enviar}>
+            {ocupado === 'enviar' ? 'Enviando' : m.status === 'pendente_fornecedor' ? 'Enviar de novo para conferência' : 'Enviar para conferência'}
+          </button>
+        </div>
+      )}
 
       {m.dispensada_em ? (
         <div className="aviso aviso-ok">
@@ -270,7 +285,8 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
       ) : (
       <div className={`aviso ${m.status === 'aprovada' ? 'aviso-ok' : m.status === 'pendente_fornecedor' || m.retida || m.em_atraso ? 'aviso-alerta' : 'aviso-ok'}`}>
         <span className={`selo ${seloMedicao[m.status]}`}>{rotuloStatusMedicao[m.status]}</span>{' '}
-        {m.status === 'aberta' && 'Confira a lista de colaboradores, envie os documentos e, no fim da página, envie para a conferência.'}
+        {m.status === 'aberta' && !pronta && 'Confira a lista de colaboradores, envie os documentos e, no fim da página, envie para a conferência.'}
+        {m.status === 'aberta' && pronta && 'Documentos enviados e lista de colaboradores preenchida.'}
         {m.status === 'em_analise' && `Enviada em ${data(m.enviada_em)}. A Emais está conferindo; se faltar algo, a medição volta para você com o motivo.`}
         {m.status === 'pendente_fornecedor' && 'A Emais encontrou pendências. Corrija o que está marcado como devolvido ou pendente e envie de novo.'}
         {m.status === 'aprovada' && `Conferida${m.ultima_analise_em ? ` em ${data(m.ultima_analise_em)}` : ''}. Não há nada a fazer.`}
@@ -462,7 +478,7 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
             type="button"
             className="botao"
             disabled={faltando.length > 0 || linhas.length === 0 || ocupado === 'enviar'}
-            onClick={() => executar('enviar', () => enviarMedicao(m.id), 'Medição enviada para a conferência da Emais.')}
+            onClick={enviar}
           >
             {ocupado === 'enviar' ? 'Enviando' : m.status === 'pendente_fornecedor' ? 'Enviar de novo para conferência' : 'Enviar para conferência'}
           </button>
@@ -480,4 +496,19 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
       />
     </Pagina>
   );
+}
+
+// Fechar a aba ou recarregar com a medição pronta e não enviada: o navegador pergunta se quer mesmo sair.
+// Dentro do portal, o balão "Medição não enviada" aparece nas outras telas.
+function AvisarAoSair({ ativo }: { ativo: boolean }) {
+  useEffect(() => {
+    if (!ativo) return;
+    const antes = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', antes);
+    return () => window.removeEventListener('beforeunload', antes);
+  }, [ativo]);
+  return null;
 }
