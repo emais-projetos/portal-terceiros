@@ -2,7 +2,7 @@
 // O banco monta a lista (minhas_notificacoes) já filtrada pelo que cada perfil pode ver; "comigo" marca o que é para quem está logado agir.
 import { supabase } from './supabase';
 
-export type TipoNotificacao = 'validar_sst' | 'homologacao' | 'registrar_contrato' | 'liberar_portal' | 'aviso_liberacao' | 'pedido_obra' | 'volta_prevista' | 'medicao_conferir' | 'medicao_pronta' | 'ajuda';
+export type TipoNotificacao = 'validar_sst' | 'homologacao' | 'registrar_contrato' | 'liberar_portal' | 'aviso_liberacao' | 'pedido_obra' | 'volta_prevista' | 'medicao_conferir' | 'ajuda';
 export type Vez = 'admin' | 'suprimentos' | 'fornecedor' | 'voce';
 
 export type Notificacao = {
@@ -43,7 +43,6 @@ export const NOMES_TIPO: Record<TipoNotificacao, string> = {
   pedido_obra: 'Pedido de obra',
   volta_prevista: 'Volta prevista',
   medicao_conferir: 'Medição para conferir',
-  medicao_pronta: 'Medição não enviada',
   ajuda: 'Ajuda',
 };
 

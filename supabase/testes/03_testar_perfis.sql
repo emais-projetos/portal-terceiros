@@ -758,6 +758,27 @@ delete from documentos where id = '60000000-0000-0000-0000-000000000009';
 delete from analises_conclusoes;
 update empresas set email_contato = null where id = :E1;
 
+-- Medição vai sozinha para a conferência quando o último documento obrigatório é anexado.
+insert into medicoes (empresa_id, obra_id, competencia, prazo) values (:E1, :O1, '2025-03-01', '2025-04-25') returning id as "MA" \gset
+insert into medicoes_itens (medicao_id, tipo_codigo, status) select :'MA', codigo, 'em_analise' from tipos_medicao where ativo;
+update medicoes_itens set status = 'nao_enviado' where medicao_id = :'MA' and tipo_codigo = (select codigo from tipos_medicao where ativo and impeditivo order by ordem limit 1);
+update medicoes_itens set status = 'em_analise', versao = 1 where medicao_id = :'MA' and status = 'nao_enviado';
+select teste.igual('Medição: sem colaboradores não vai sozinha', format($q$select 1 from medicoes where id = %L and status = 'aberta'$q$, :'MA'), 1);
+insert into medicoes_colaboradores (medicao_id, colaborador_id, nome) values (:'MA', :C1, 'Colaborador Um');
+update medicoes_itens set status = 'nao_enviado' where medicao_id = :'MA' and tipo_codigo = (select codigo from tipos_medicao where ativo and impeditivo order by ordem limit 1);
+select teste.igual('Medição: incluir colaborador não envia sozinho', format($q$select 1 from medicoes where id = %L and status = 'aberta'$q$, :'MA'), 1);
+update medicoes_itens set status = 'em_analise', versao = 2 where medicao_id = :'MA' and status = 'nao_enviado';
+select teste.igual('Medição: último documento anexado envia para a conferência', format($q$select 1 from medicoes where id = %L and status = 'em_analise' and enviada_em is not null$q$, :'MA'), 1);
+select teste.igual('Medição: envio automático no histórico', format($q$select 1 from eventos where registro_id = %L and acao = 'enviada' and detalhe->>'automatico' = 'true'$q$, :'MA'), 1);
+select teste.entrar(:A);
+select teste.igual('Medição: administrativo é notificado', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'medicao_conferir' and x->>'ref' = %L and x->>'comigo' = 'true'$q$, :'MA'), 1);
+select teste.sair();
+select teste.entrar(:F1);
+select teste.igual('Medição: fornecedor não recebe a notificação de conferir', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'medicao_conferir'$q$, 0);
+select teste.sair();
+delete from eventos where registro_id = :'MA';
+delete from medicoes where id = :'MA';
+
 -- Concluir a análise envia ao TST quem está sem documento obrigatório pendente (transações desfeitas).
 begin;
 alter table tipos_documento disable trigger user;
@@ -1663,12 +1684,12 @@ insert into visualizacoes (sessao_id, master_id, alvo_id) values
 -- Controle: fora do "Ver como" o TST grava normalmente.
 select teste.entrar(:T1);
 select teste.permitido('Ver como (controle): TST grava fora da visualização', $q$insert into seg_locadoras (nome) values ('LOCADORA VER COMO')$q$);
-select teste.permitido('Ver como (controle): TST usa a função fora da visualização', $q$select salvar_dia_ficha('a4000000-0000-0000-0000-000000000001', 2, '{"statuses":["ok","ok"],"operador":"Fulano","fotos":[]}')$q$);
+select teste.permitido('Ver como (controle): TST usa a função fora da visualização', $q$select salvar_dia_ficha('a4000000-0000-0000-0000-000000000001', 1, '{"statuses":["ok","ok"],"operador":"Fulano","fotos":[]}')$q$);
 select set_config('request.jwt.claims', json_build_object('sub', 'b0000000-0000-0000-0000-000000000001', 'role', 'authenticated', 'session_id', '99000000-0000-0000-0000-000000000001')::text, false);
 select teste.permitido('Ver como: TST consulta', $q$select painel_obra('10000000-0000-0000-0000-000000000001')$q$);
 select teste.bloqueado('Ver como: TST não grava tabela', $q$insert into seg_locadoras (nome) values ('LOCADORA VER COMO')$q$);
 select teste.bloqueado('Ver como: TST não grava arquivo', $q$insert into storage.objects (bucket_id, name) values ('seguranca', 'vistoria/a3000000-0000-0000-0000-000000000003/0/vc.jpg')$q$);
-select teste.bloqueado('Ver como: TST não usa função que grava', $q$select salvar_dia_ficha('a4000000-0000-0000-0000-000000000001', 2, '{"statuses":["ok","ok"],"operador":"Fulano","fotos":[]}')$q$);
+select teste.bloqueado('Ver como: TST não usa função que grava', $q$select salvar_dia_ficha('a4000000-0000-0000-0000-000000000001', 1, '{"statuses":["ok","ok"],"operador":"Fulano","fotos":[]}')$q$);
 select teste.igual('Ver como: TST não vê as visualizações', $q$select 1 from visualizacoes$q$, 0);
 select teste.entrar(:F1);
 select set_config('request.jwt.claims', json_build_object('sub', 'c0000000-0000-0000-0000-000000000001', 'role', 'authenticated', 'session_id', '99000000-0000-0000-0000-000000000002')::text, false);

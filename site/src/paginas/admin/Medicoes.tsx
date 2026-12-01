@@ -15,7 +15,7 @@ import { copiarTexto, lerAlocacoes, lerEmpresasSemMensal, linkOutlook, type Aloc
 import {
   CHAVES_CONFERENCIA, abrirArquivoMedicao, arquivosAtuais, avaliarItem, baixarArquivoMedicao, baixarMedicao, competenciaPadrao,
   concluirConferencia, conferirColaborador, lerMedicao, lerMedicoes, lerTiposMedicao, lerTodasMedicoes, mesCurto, mesPorExtenso, nomeArquivoMedicao,
-  combinarPrazo, desfazerDispensa, registrarCobranca, rotuloMedicao, seloDeMedicao, prontaParaEnviar, rotuloConferencia, rotuloSituacaoColaborador, rotuloStatusItem, seloItem,
+  combinarPrazo, desfazerDispensa, registrarCobranca, rotuloMedicao, seloDeMedicao, rotuloConferencia, rotuloSituacaoColaborador, rotuloStatusItem, seloItem,
   type ChaveConferencia, type DetalheMedicao, type ItemMedicao, type LinhaColaborador, type Marcacao, type Medicao,
   type SituacaoColaborador, type TipoMedicao,
 } from '../../lib/medicao';
@@ -322,7 +322,6 @@ function Painel({ competencia, aoMudarMes }: { competencia: string; aoMudarMes: 
                         {competencia === TODOS && <td className="num" data-rotulo="Mês">{mesCurto(m.competencia)}</td>}
                         <td className="num" data-rotulo="Situação">
                           <span className={`selo selo-mini ${seloDeMedicao(m)}`}>{rotuloMedicao(m)}</span>
-                          {prontaParaEnviar(m) && <span className="selo selo-mini selo-doc-a_vencer" title="Todos os itens foram enviados, mas o fornecedor ainda não clicou em Enviar para conferência">Pronta, falta enviar</span>}
                           {m.dispensada_em && <small className="sub" title={m.motivo_dispensa ?? ''}>{m.motivo_dispensa}</small>}
                           {m.retida && <small className="sub texto-erro">retida</small>}
                           {m.em_atraso && <small className="sub texto-alerta">em atraso, até {data(m.prazo_combinado && m.prazo_combinado > m.tolerancia ? m.prazo_combinado : m.tolerancia).slice(0, 5)}</small>}

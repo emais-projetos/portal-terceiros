@@ -192,9 +192,12 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
 
   const carregar = useCallback(async () => {
     try {
-      setDetalhe(await lerMedicao(id));
+      const d = await lerMedicao(id);
+      setDetalhe(d);
+      return d;
     } catch (e) {
       setErro(mensagemDeErro(e as Error));
+      return null;
     }
   }, [id]);
 
@@ -237,8 +240,10 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
     .filter((c) => c.empresa_id === m.empresa_id && c.situacao === 'ativo' && !naLista.has(c.id))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const comPendencia = linhas.filter((l) => Object.values(l.conferencia).includes('pendente'));
-  // Mandou tudo e ainda não enviou: o botão aparece também no topo, e o portal avisa se ele sair sem enviar.
-  const pronta = editavel && faltando.length === 0 && linhas.length > 0 && itens.some((i) => i.status === 'em_analise');
+  // O envio para a conferência é automático: ao anexar o último documento obrigatório (com a lista de colaboradores
+  // preenchida), o banco já muda a medição para "Em conferência" e avisa o administrativo. O botão só aparece no caso
+  // raro de os documentos estarem completos e a lista de colaboradores ainda vazia.
+  const docsCompletos = faltando.length === 0;
   const enviar = () => executar('enviar', () => enviarMedicao(m.id), 'Medição enviada para a conferência da Emais.');
 
   const grupos: { titulo: string; dica: string; tipos: TipoMedicao[] }[] = [
@@ -264,18 +269,6 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
     >
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
       {ok && <Mensagem tipo="ok" aoFechar={() => setOk(null)}>{ok}</Mensagem>}
-      <AvisarAoSair ativo={pronta} />
-
-      {pronta && (
-        <div className="aviso aviso-alerta faixa-enviar">
-          <span>
-            <strong>Tudo pronto: falta enviar para a conferência da Emais.</strong> Enquanto não enviar, a Emais não recebe os documentos desta medição.
-          </span>
-          <button type="button" className="botao" disabled={ocupado === 'enviar'} onClick={enviar}>
-            {ocupado === 'enviar' ? 'Enviando' : m.status === 'pendente_fornecedor' ? 'Enviar de novo para conferência' : 'Enviar para conferência'}
-          </button>
-        </div>
-      )}
 
       {m.dispensada_em ? (
         <div className="aviso aviso-ok">
@@ -285,10 +278,9 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
       ) : (
       <div className={`aviso ${m.status === 'aprovada' ? 'aviso-ok' : m.status === 'pendente_fornecedor' || m.retida || m.em_atraso ? 'aviso-alerta' : 'aviso-ok'}`}>
         <span className={`selo ${seloMedicao[m.status]}`}>{rotuloStatusMedicao[m.status]}</span>{' '}
-        {m.status === 'aberta' && !pronta && 'Confira a lista de colaboradores, envie os documentos e, no fim da página, envie para a conferência.'}
-        {m.status === 'aberta' && pronta && 'Documentos enviados e lista de colaboradores preenchida.'}
+        {m.status === 'aberta' && 'Confira a lista de colaboradores e anexe os documentos. Ao anexar o último documento obrigatório, a medição vai sozinha para a conferência da Emais.'}
         {m.status === 'em_analise' && `Enviada em ${data(m.enviada_em)}. A Emais está conferindo; se faltar algo, a medição volta para você com o motivo.`}
-        {m.status === 'pendente_fornecedor' && 'A Emais encontrou pendências. Corrija o que está marcado como devolvido ou pendente e envie de novo.'}
+        {m.status === 'pendente_fornecedor' && 'A Emais encontrou pendências. Corrija o que está marcado como devolvido ou pendente: ao anexar o último documento que faltava, a medição volta sozinha para a conferência.'}
         {m.status === 'aprovada' && `Conferida${m.ultima_analise_em ? ` em ${data(m.ultima_analise_em)}` : ''}. Não há nada a fazer.`}
         {m.em_atraso && editavel && <strong> O prazo do dia {data(m.prazo).slice(0, 5)} venceu. Regularize até {data(limiteDe(m))}: a falta da regularização poderá ocasionar o bloqueio do pagamento.</strong>}
         {m.retida && m.status !== 'aprovada' && <strong> Prazo de regularização encerrado. A falta da regularização poderá ocasionar o bloqueio do pagamento.</strong>}
@@ -465,23 +457,21 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
 
       {editavel && (
         <section className="bloco zona-final">
-          {faltando.length > 0 ? (
+          {!docsCompletos ? (
             <p className="apoio">
-              Para enviar, falta: {faltando.map((t) => `${t.item}. ${t.nome}`).join('; ')}.
+              Falta anexar: {faltando.map((t) => `${t.item}. ${t.nome}`).join('; ')}. Ao anexar o último, a medição vai sozinha para a conferência da Emais.
+              {linhas.length > 0 && ' Antes disso, confira a lista de colaboradores: depois do envio não dá para mudar.'}
             </p>
           ) : linhas.length === 0 ? (
-            <p className="apoio">Para enviar, inclua os colaboradores que trabalharam na obra no mês.</p>
+            <>
+              <p className="apoio">Os documentos estão completos. Inclua os colaboradores que trabalharam na obra no mês e envie para a conferência.</p>
+              <button type="button" className="botao" disabled={ocupado === 'enviar'} onClick={enviar}>
+                {ocupado === 'enviar' ? 'Enviando' : 'Enviar para conferência'}
+              </button>
+            </>
           ) : (
-            <p className="apoio">Tudo pronto. Depois de enviar, você não consegue mudar nada até a Emais conferir.</p>
+            <p className="apoio">Documentos completos. A medição segue para a conferência da Emais.</p>
           )}
-          <button
-            type="button"
-            className="botao"
-            disabled={faltando.length > 0 || linhas.length === 0 || ocupado === 'enviar'}
-            onClick={enviar}
-          >
-            {ocupado === 'enviar' ? 'Enviando' : m.status === 'pendente_fornecedor' ? 'Enviar de novo para conferência' : 'Enviar para conferência'}
-          </button>
         </section>
       )}
 
@@ -490,25 +480,14 @@ function DetalheFornecedor({ id, aoVoltar }: { id: string; aoVoltar: () => void 
         aoFechar={() => setPedido(null)}
         aoEnviar={async (texto) => {
           setPedido(null);
-          setOk(texto);
-          await carregar();
+          const antes = m.status;
+          const novo = await carregar();
+          setOk(novo && novo.medicao.status === 'em_analise' && antes !== 'em_analise'
+            ? `${texto} Com todos os documentos anexados, a medição foi enviada para a conferência da Emais.`
+            : texto);
         }}
       />
     </Pagina>
   );
 }
 
-// Fechar a aba ou recarregar com a medição pronta e não enviada: o navegador pergunta se quer mesmo sair.
-// Dentro do portal, o balão "Medição não enviada" aparece nas outras telas.
-function AvisarAoSair({ ativo }: { ativo: boolean }) {
-  useEffect(() => {
-    if (!ativo) return;
-    const antes = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', antes);
-    return () => window.removeEventListener('beforeunload', antes);
-  }, [ativo]);
-  return null;
-}

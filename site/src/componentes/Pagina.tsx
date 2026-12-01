@@ -4,7 +4,6 @@ import { Topo, grupoDaPagina } from './Topo';
 import { useSessao } from '../lib/sessao';
 import { AjudaChat } from './AjudaChat';
 import { FaixaVerComo } from './FaixaVerComo';
-import { BalaoMedicao } from './BalaoMedicao';
 
 // Estrutura das telas com login: menu lateral fixo e, à direita, o cabeçalho da página (título, ações e abas),
 // que fica preso no topo ao rolar.
@@ -40,7 +39,6 @@ export function Pagina({ titulo, apoio, acoes, abas, voltar, selos, children }: 
         </header>
         <div className="conteudo">{children}</div>
       </main>
-      <BalaoMedicao />
       <AjudaChat />
       <FaixaVerComo />
     </div>

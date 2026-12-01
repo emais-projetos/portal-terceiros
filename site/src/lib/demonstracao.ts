@@ -174,7 +174,7 @@ for (const e of [E1, E2, E3])
   for (const o of empresa(e).obras)
     [-3, -2, -1].forEach((m) => {
       nMed += 1;
-      const status = m < -1 ? 'aprovada' : e === E1 && o === O1 ? 'em_analise' : e === E1 && o === O2 ? 'aberta' : e === E3 ? 'pendente_fornecedor' : 'aprovada';
+      const status = m < -1 ? 'aprovada' : e === E1 && o === O1 ? 'em_analise' : e === E3 ? 'pendente_fornecedor' : 'aprovada';
       meds.push({ id: `d4000000-0000-4000-8000-0000000000${String(nMed).padStart(2, '0')}`, empresa: e, obra: o, comp: mes(m), status });
     });
 const prazoDaComp = (c: string) => iso(new Date(Date.UTC(Number(c.slice(0, 4)), Number(c.slice(5, 7)), 25)));
@@ -183,7 +183,6 @@ function itensDe(m: MedDemo) {
   return tiposMedicao.filter((t) => t.ativo).map((t, i) => {
     const status = m.status === 'aprovada' ? (t.codigo === 'rescisao' || t.codigo === 'adiantamento' ? 'nao_aplica' : 'aprovado')
       : m.status === 'em_analise' ? (i % 4 === 0 ? 'em_analise' : 'aprovado')
-      : m.status === 'aberta' ? (t.codigo === 'rescisao' || t.codigo === 'adiantamento' ? 'nao_aplica' : 'em_analise')
       : i % 3 === 0 ? 'devolvido' : i % 3 === 1 ? 'nao_enviado' : 'aprovado';
     return {
       id: `${m.id.slice(0, 30)}${String(i).padStart(6, '0')}`, medicao_id: m.id, tipo_codigo: t.codigo, status, versao: status === 'nao_enviado' ? 0 : 1,
@@ -373,10 +372,6 @@ function notificacoesDe(modo: ModoDemo) {
       ...(perfil === 'admin'
         ? [
             n('medc-1', 'medicao_conferir', 'admin', `Medição de ${mes(-1).slice(5, 7)}/${mes(-1).slice(0, 4)} para conferir`, 0, { empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O1), ref: 'd4000000-0000-4000-8000-000000000003' }),
-            n('medp-1', 'medicao_pronta', 'fornecedor', `Medição de ${mes(-1).slice(5, 7)}/${mes(-1).slice(0, 4)} pronta, falta o fornecedor enviar`, 0, {
-              empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O2), ref: 'd4000000-0000-4000-8000-000000000006',
-              detalhe: 'Todos os itens foram enviados, mas o fornecedor ainda não clicou em "Enviar para conferência".',
-            }),
           ]
         : []),
       ...(perfil === 'admin'
@@ -391,10 +386,6 @@ function notificacoesDe(modo: ModoDemo) {
   }
   if (perfil === 'fornecedor' && modo === 'fornecedor') {
     return [
-      n('medp-2', 'medicao_pronta', 'voce', `Medição de ${mes(-1).slice(5, 7)}/${mes(-1).slice(0, 4)} não enviada`, 0, {
-        empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O2), ref: 'd4000000-0000-4000-8000-000000000006',
-        detalhe: 'Está tudo pronto. Clique em "Enviar para conferência" para concluir.',
-      }),
       n('aj-3', 'ajuda', 'voce', 'Resposta da Emais na Ajuda', 0, { detalhe: '"Pode enviar o ASO em Colaboradores, no nome da pessoa."' }),
       n('ped-2', 'pedido_obra', 'suprimentos', 'Seu pedido para atuar em outra obra', 2, { obra: nomeObra(O2), detalhe: 'Aguardando o Suprimentos registrar o contrato da obra.' }),
     ];
@@ -436,11 +427,6 @@ const TABELAS: Record<string, (modo: ModoDemo) => Linha[]> = {
   v_documentos_atuais: (m) => docsEmpresa.filter((d) => m !== 'fornecedor' || d.empresa_id === E1),
   v_medicoes: (m) => vMedicoes.filter((x) => m !== 'fornecedor' || x.empresa_id === E1),
   medicoes_itens: () => medicoesItens,
-  medicoes_colaboradores: () =>
-    pessoas.filter((p) => p.empresa === E1).slice(0, 3).map((p, i) => ({
-      id: `d4500000-0000-4000-8000-0000000000${String(i + 1).padStart(2, '0')}`, medicao_id: 'd4000000-0000-4000-8000-000000000006',
-      colaborador_id: p.id, nome: p.nome, situacao: 'trabalhou', conferencia: {}, observacao: null,
-    })),
   tipos_documento: () => referencia.tipos_documento as unknown as Linha[],
   tipos_medicao: () => referencia.tipos_medicao as unknown as Linha[],
   parametros: () => referencia.parametros as unknown as Linha[],
