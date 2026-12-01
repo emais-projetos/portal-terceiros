@@ -1556,8 +1556,14 @@ end $$;
 select responder_nao_conformidade(teste.id('NC1'), 'Chuveiro aterrado pelo eletricista', jsonb_build_array('nc/' || teste.id('NC1') || '/x.jpg'));
 select teste.bloqueado('Segurança: responder de novo', $q$select responder_nao_conformidade('$q$ || teste.id('NC1') || $q$', 'Outra resposta qualquer', '[]')$q$);
 
+select teste.igual('Ações da segurança: fornecedor não vê o histórico', $q$select jsonb_array_elements(acoes_seguranca(null))$q$, 0);
+select teste.igual('Ações da segurança: fornecedor não recebe para avaliar', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'nc_avaliar'$q$, 0);
 select teste.entrar(:T1);
 select teste.igual('Segurança (controle): TST vê a obra dele', 'select 1 from seg_vistorias', 2);
+select teste.igual('Ações da segurança: TST recebe a resposta para avaliar', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'nc_avaliar' and x->>'ref' = %L and x->'extra'->>'resposta' = 'Chuveiro aterrado pelo eletricista'$q$, teste.id('NC1')), 1);
+select teste.igual('Ações da segurança: TST não recebe de outra obra', format($q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x->>'tipo' = 'nc_avaliar' and x->>'ref' = %L$q$, teste.id('NC2')), 0);
+select teste.igual('Ações da segurança: TST vê o histórico da obra dele', format($q$select 1 from jsonb_array_elements(acoes_seguranca(null)) x where x->>'id' = %L and x->>'situacao' = 'respondida'$q$, teste.id('NC1')), 1);
+select teste.igual('Ações da segurança: TST não vê ações de outra obra', format($q$select 1 from jsonb_array_elements(acoes_seguranca(null)) x where x->>'id' = %L$q$, teste.id('NC2')), 0);
 do $$
 declare t text := 'Segurança: TST fora da obra';
 begin

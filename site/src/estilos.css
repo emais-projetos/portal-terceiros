@@ -3484,3 +3484,8 @@ button.celula:hover {
 .conclusao-tst li { margin-bottom: 4px; }
 .conclusao-tst li .sub { display: block; }
 
+
+/* Segurança da obra > Ações: o texto da situação quebra linha em vez de vazar */
+.tabela-acoes td, .tabela-acoes th { white-space: normal; }
+.tabela-acoes td:last-child { min-width: 240px; }
+.tabela-acoes .selo { white-space: nowrap; }

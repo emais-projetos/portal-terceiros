@@ -510,6 +510,19 @@ export async function notificarFornecedor(vistoriaId: string, itens: number[]): 
   return data as number;
 }
 
+// Histórico das ações (itens a regularizar) da Segurança da obra. obraId nulo = todas as obras do acesso.
+export type AcaoSeguranca = {
+  id: string; situacao: NcCompleta['situacao']; descricao: string; recomendacao: string | null; quarto: string | null;
+  prazo: string; criado_em: string; respondida_em: string | null; avaliada_em: string | null; resposta: string | null;
+  motivo_reabertura: string | null; respondida_por: string | null; avaliada_por: string | null;
+  empresa_id: string | null; empresa: string; obra_id: string; obra: string; vistoria_id: string; data_vistoria: string; local: string;
+};
+export async function lerAcoesSeguranca(obraId: string | null): Promise<AcaoSeguranca[]> {
+  const { data, error } = await supabase.rpc('acoes_seguranca', { p_obra: obraId });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as AcaoSeguranca[];
+}
+
 export async function avaliarNc(id: string, aprovar: boolean, motivo: string | null) {
   const { error } = await supabase.rpc('avaliar_nao_conformidade', { p_nc: id, p_aprovar: aprovar, p_motivo: motivo });
   if (error) throw error;

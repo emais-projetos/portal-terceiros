@@ -371,6 +371,10 @@ function notificacoesDe(modo: ModoDemo) {
       }),
       ...(perfil === 'admin'
         ? [
+            n('nc-1', 'nc_avaliar', 'voce', 'Resposta de não conformidade para avaliar', 0, {
+              empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O1), ref: 'a1', detalhe: 'Os chuveiros estão aterrados adequadamente?',
+              extra: { vistoria_id: 'demo', data_vistoria: dias(-7), local: 'Alojamento 01', descricao: 'Os chuveiros estão aterrados adequadamente?', prazo: dias(0), resposta: 'Aterramento feito nos dois alojamentos.', fotos: [], reaberta_antes: false },
+            }),
             n('medc-1', 'medicao_conferir', 'admin', `Medição de ${mes(-1).slice(5, 7)}/${mes(-1).slice(0, 4)} para conferir`, 0, { empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', obra: nomeObra(O1), ref: 'd4000000-0000-4000-8000-000000000003' }),
           ]
         : []),
@@ -504,6 +508,16 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
     para: 'contato@eletrica.exemplo', assunto: 'Análise dos documentos: ELÉTRICA EXEMPLO LTDA', documentos: ['x'], aprovados: 2, devolvidos: 1, colaboradores: 3, modelo_ativo: true, na_fila: 0,
     corpo: 'Olá,\n\nConcluímos a análise dos documentos enviados no portal.\n\nPrecisa corrigir:\n- CARLOS FICTÍCIO LIMA: NR-35 (devolvido: certificado sem carga horária)\n\nAprovados:\n- JOÃO EXEMPLO DA SILVA\n- PEDRO MODELO SOUZA',
   }),
+  acoes_seguranca: () => {
+    const base = { recomendacao: null, quarto: null, resposta: null, motivo_reabertura: null, respondida_por: null, avaliada_por: null, respondida_em: null, avaliada_em: null, obra_id: O1, obra: nomeObra(O1), vistoria_id: 'demo', local: 'Alojamento 01' };
+    return [
+      { ...base, id: 'a1', situacao: 'respondida', descricao: 'Os chuveiros estão aterrados adequadamente?', prazo: dias(0), criado_em: quando(-7), data_vistoria: dias(-7), empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', respondida_em: quando(0), respondida_por: 'ELÉTRICA EXEMPLO LTDA', resposta: 'Aterramento feito nos dois alojamentos.' },
+      { ...base, id: 'a2', situacao: 'aberta', descricao: 'Possui cesto de lixo com tampa?', prazo: dias(3), criado_em: quando(-2), data_vistoria: dias(-2), empresa_id: E2, empresa: 'PINTURAS MODELO LTDA', local: 'Alojamento 02' },
+      { ...base, id: 'a3', situacao: 'reaberta', descricao: 'A cama superior do beliche tem proteção lateral e escada?', prazo: dias(-1), criado_em: quando(-10), data_vistoria: dias(-10), empresa_id: E1, empresa: 'ELÉTRICA EXEMPLO LTDA', quarto: 'Quarto 2', respondida_em: quando(-5), respondida_por: 'ELÉTRICA EXEMPLO LTDA', motivo_reabertura: 'A foto não mostra a escada instalada.' },
+      { ...base, id: 'a4', situacao: 'aberta', descricao: 'O forro do alojamento está em boas condições?', prazo: dias(5), criado_em: quando(-2), data_vistoria: dias(-2), empresa_id: null, empresa: 'Emais (engenharia da obra)' },
+      { ...base, id: 'a5', situacao: 'regularizada', descricao: 'Possui bebedouro com filtro?', prazo: dias(-12), criado_em: quando(-20), data_vistoria: dias(-20), empresa_id: E2, empresa: 'PINTURAS MODELO LTDA', respondida_em: quando(-15), respondida_por: 'PINTURAS MODELO LTDA', avaliada_em: quando(-14), avaliada_por: 'TST Exemplo' },
+    ];
+  },
   previa_envio_tst: () => ({
     para_tst: [{ colaborador: 'JOÃO EXEMPLO DA SILVA', funcao: 'Eletricista', obra: 'RESIDENCIAL EXEMPLO' }, { colaborador: 'PEDRO MODELO SOUZA', funcao: 'Ajudante', obra: 'RESIDENCIAL EXEMPLO' }],
     com_pendencia: [{ colaborador: 'CARLOS FICTÍCIO LIMA', obra: 'LOTEAMENTO DEMONSTRAÇÃO', documentos: ['NR-35', 'ASO'] }],

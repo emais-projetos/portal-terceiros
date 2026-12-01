@@ -14,6 +14,8 @@ import { Conversas } from './admin/Atendimento';
 import { Liberacao } from './admin/Liberacao';
 import { EditarAssinatura } from './admin/Cobrancas';
 import { lerEnvioAutomatico } from '../lib/admin';
+import { avaliarNc as gravarAvaliacaoNc, linksDosArquivos } from '../lib/seguranca';
+import { Fotos } from './seguranca/comum';
 import { guardarAssinatura, lerAssinatura, lerHistoricoCobrancas, type Assinatura, type CobrancaEnviada } from '../lib/cobrancas';
 
 // Notificações: o que espera alguém (liberações, pedidos de obra, Ajuda), para todos os perfis.
@@ -37,6 +39,7 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   pedido_obra: 'notif-pedido',
   volta_prevista: 'notif-pedido',
   medicao_conferir: 'notif-contrato',
+  nc_avaliar: 'notif-sst',
   ajuda: 'notif-ajuda',
 };
 
@@ -63,6 +66,7 @@ export function Notificacoes() {
   const [ok, setOk] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [validar, setValidar] = useState<Notificacao | null>(null);
+  const [avaliarNc, setAvaliarNc] = useState<Notificacao | null>(null);
   const [recusar, setRecusar] = useState<Notificacao | null>(null);
   const [contrato, setContrato] = useState<PedidoContrato | null>(null);
   const [avisar, setAvisar] = useState<Notificacao | null>(null);
@@ -143,6 +147,8 @@ export function Notificacoes() {
             {n.tipo === 'registrar_contrato' && ficha}
           </>
         );
+      case 'nc_avaliar':
+        return <button type="button" className="botao botao-pequeno" onClick={() => setAvaliarNc(n)}>Avaliar</button>;
       case 'medicao_conferir':
         return <Link className="botao botao-pequeno" to={`/medicao?m=${n.ref}`}>Conferir</Link>;
       case 'volta_prevista':
@@ -225,6 +231,16 @@ export function Notificacoes() {
         </>
       )}
 
+      <AvaliarNc
+        n={avaliarNc}
+        aoFechar={() => setAvaliarNc(null)}
+        aoFeito={async (msg) => {
+          setAvaliarNc(null);
+          setOk(msg);
+          await carregar();
+          window.dispatchEvent(new Event('notificacoes-mudaram'));
+        }}
+      />
       <ValidarSst
         n={validar}
         aoFechar={() => setValidar(null)}
@@ -509,5 +525,79 @@ function EmailCobranca({ c, aoVoltar }: { c: CobrancaEnviada | null; aoVoltar: (
         <button type="button" className="botao botao-secundario" onClick={aoVoltar}>Voltar para Notificações</button>
       </div>
     </div>
+  );
+}
+
+// Não conformidade respondida: o TST da obra (ou o administrativo) aceita a regularização ou devolve com o motivo.
+function AvaliarNc({ n, aoFechar, aoFeito }: { n: Notificacao | null; aoFechar: () => void; aoFeito: (msg: string) => Promise<void> }) {
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [devolvendo, setDevolvendo] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    setDevolvendo(false);
+    setMotivo('');
+    setErro(null);
+    setLinks({});
+    const fotos = n?.extra?.fotos ?? [];
+    if (fotos.length) linksDosArquivos(fotos).then(setLinks).catch(() => undefined);
+  }, [n]);
+  if (!n) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
+  const x = n.extra ?? {};
+
+  async function avaliar(aceitar: boolean) {
+    setEnviando(true);
+    setErro(null);
+    try {
+      await gravarAvaliacaoNc(n!.ref!, aceitar, aceitar ? null : motivo.trim());
+      await aoFeito(aceitar
+        ? `Regularização de ${n!.empresa} aceita. A ação fica como concluída no histórico da Segurança da obra.`
+        : `Regularização não aceita. O item voltou para ${n!.empresa} com o motivo.`);
+    } catch (e) {
+      setErro(mensagemDeErro(e as Error));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Dialogo aberto titulo="Avaliar não conformidade" aoFechar={aoFechar}>
+      <dl className="ficha-pares">
+        <div><dt>Obra</dt><dd>{n.obra}</dd></div>
+        <div><dt>Onde</dt><dd>{x.local}{x.quarto ? `, ${x.quarto}` : ''}{x.data_vistoria ? ` (vistoria de ${data(x.data_vistoria)})` : ''}</dd></div>
+        <div><dt>Quem corrige</dt><dd>{n.empresa}</dd></div>
+        <div><dt>Prazo</dt><dd>{x.prazo ? data(x.prazo) : 'Sem prazo'}</dd></div>
+      </dl>
+      <p><strong>Item:</strong> {x.descricao}</p>
+      {x.recomendacao && <p className="sub">Recomendação: {x.recomendacao}</p>}
+      <div className="resposta-fornecedor">
+        <span className="sub">Resposta em {data(n.desde)}{x.reaberta_antes ? ' (já tinha sido devolvida uma vez)' : ''}</span>
+        <p>{x.resposta || 'Sem texto.'}</p>
+        <Fotos caminhos={x.fotos ?? []} links={links} />
+        {!(x.fotos ?? []).length && <p className="dica">Sem foto na resposta.</p>}
+      </div>
+      {devolvendo && (
+        <label className="campo">
+          <span>Por que não aceita</span>
+          <textarea rows={3} value={motivo} maxLength={500} placeholder="Ex.: a foto não mostra o aterramento do chuveiro do alojamento 02" onChange={(e) => setMotivo(e.target.value)} />
+        </label>
+      )}
+      {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
+      <div className="linha-botoes">
+        {devolvendo ? (
+          <>
+            <button type="button" className="botao" disabled={enviando || motivo.trim().length < 5} onClick={() => avaliar(false)}>{enviando ? 'Enviando' : 'Devolver ao responsável'}</button>
+            <button type="button" className="botao botao-discreto" onClick={() => setDevolvendo(false)}>Voltar</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="botao" disabled={enviando} onClick={() => avaliar(true)}>{enviando ? 'Salvando' : 'Aceitar regularização'}</button>
+            <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setDevolvendo(true)}>Não aceitar</button>
+            {x.vistoria_id && <Link className="botao botao-discreto" to={`/seguranca/vistoria/${x.vistoria_id}`}>Ver vistoria</Link>}
+          </>
+        )}
+      </div>
+    </Dialogo>
   );
 }

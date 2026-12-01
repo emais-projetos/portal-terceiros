@@ -5,7 +5,7 @@ import { contarAguardandoTst, contarEmAnalise } from '../lib/admin';
 import { contarNotificacoes } from '../lib/notificacoes';
 import { contarAtendimento } from '../lib/ajuda';
 import { lerRegras } from '../lib/regras';
-import { contarNcsAbertas, contarNcsParaAvaliar } from '../lib/seguranca';
+import { contarNcsAbertas } from '../lib/seguranca';
 import { exportacaoPendente } from '../paginas/admin/Exportacao';
 import { lerContadoresSuprimentos, type ContadoresSuprimentos } from '../lib/homologacao';
 
@@ -154,7 +154,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         itens: [
           { to: '/', rotulo: 'Obras', icone: 'obras', end: true },
           { to: '/painel-obra', rotulo: 'Painel da obra', icone: 'painel' },
-          { to: '/seguranca', rotulo: 'Segurança da obra', icone: 'seguranca', contador: ncs },
+          { to: '/seguranca', rotulo: 'Segurança da obra', icone: 'seguranca' },
           { to: '/indicadores', rotulo: 'Indicadores', icone: 'indicadores' },
         ],
       },
@@ -192,7 +192,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         titulo: 'Segurança do Trabalho',
         itens: [
           { to: '/', rotulo: 'Painel da obra', icone: 'painel', end: true },
-          { to: '/seguranca', rotulo: 'Segurança da obra', icone: 'seguranca', contador: ncs },
+          { to: '/seguranca', rotulo: 'Segurança da obra', icone: 'seguranca' },
           { to: '/colaboradores?situacao=tst', rotulo: 'Para validar', icone: 'analise', contador: naFila, ativo: (c, b) => c === '/colaboradores' && paraValidar(c, b) },
           { to: '/integracoes', rotulo: 'Integração', icone: 'integracao' },
           { to: '/colaboradores', rotulo: 'Colaboradores', icone: 'colaboradores', ativo: (c, b) => c === '/colaboradores' && !paraValidar(c, b) },
@@ -334,11 +334,10 @@ export function Topo() {
     return () => window.clearInterval(t);
   }, [ehAdmin, pathname]);
 
-  // Alojamentos: itens a regularizar (fornecedor) ou respostas esperando avaliação (TST e administrativo).
+  // Alojamentos do fornecedor: itens a regularizar. As respostas para o TST e o administrativo avaliarem ficam nas Notificações.
   useEffect(() => {
-    if (!usuario || usuario.perfil === 'engenharia' || usuario.perfil === 'suprimentos' || homologacao === 'fechado') return;
-    const contar = usuario.perfil === 'fornecedor' ? contarNcsAbertas : contarNcsParaAvaliar;
-    contar().then(setNcs).catch(() => setNcs(null));
+    if (!usuario || usuario.perfil !== 'fornecedor' || homologacao === 'fechado') return;
+    contarNcsAbertas().then(setNcs).catch(() => setNcs(null));
   }, [usuario, pathname]);
 
   // Suprimentos: homologações para analisar, pedidos de obra e homologados sem contrato.

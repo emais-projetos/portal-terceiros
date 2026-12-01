@@ -20,10 +20,12 @@ import { ListaFormularios } from './seguranca/Formularios';
 import { NovaInspecao } from './seguranca/NovaInspecao';
 import { CadastroAlojamentos } from './seguranca/CadastroAlojamentos';
 import { PendenciasEmais } from './seguranca/PendenciasEmais';
+import { AcoesSeguranca } from './seguranca/Acoes';
 
 const CHAVE_OBRA = 'portal-terceiros:obra-seguranca';
 const ABAS = [
   ['inspecoes', 'Inspeções'],
+  ['acoes', 'Ações'],
   ['alojamentos', 'Alojamentos'],
   ['maquinas', 'Máquinas'],
   ['locadoras', 'Locadoras'],
@@ -224,7 +226,7 @@ function SegurancaCompleta() {
                 }
               }}
             >
-              <option value="">{aba === 'inspecoes' && obras.length > 1 ? 'Todas as obras' : 'Escolha a obra'}</option>
+              <option value="">{(aba === 'inspecoes' || aba === 'acoes') && obras.length > 1 ? 'Todas as obras' : 'Escolha a obra'}</option>
               {obras.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
             </select>
           </label>
@@ -253,7 +255,8 @@ function SegurancaCompleta() {
           temCanteiro={modelos.some((m) => m.grupo === 'canteiro')}
         />
       ) : <Carregando />)}
-      {!semObra && !obra && !verTodas && obras && obras.length > 0 && <p className="vazio">Escolha a obra para ver {aba === 'maquinas' ? 'as máquinas' : 'os alojamentos'}.</p>}
+      {aba === 'acoes' && obras && obras.length > 0 && (obra || obras.length > 1) && <AcoesSeguranca obraId={obra || null} todasAsObras={!obra} />}
+      {!semObra && aba !== 'acoes' && !obra && !verTodas && obras && obras.length > 0 && <p className="vazio">Escolha a obra para ver {aba === 'maquinas' ? 'as máquinas' : 'os alojamentos'}.</p>}
       {aba === 'inspecoes' && obra && (alojamentos && maquinas ? (
         <>
         <PainelConformidade obraId={obra} alojamentos={alojamentos} maquinas={maquinas} fornecedores={fornecedores} ncs={ncs} temCanteiro={modelos.some((m) => m.grupo === 'canteiro')} />
