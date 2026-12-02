@@ -28,6 +28,8 @@ export type DadosLista = {
   obra: string;
   data: string; // AAAA-MM-DD
   instrutor: string;
+  // Assinatura do instrutor feita na tela (data URL): entra acima da linha do instrutor em cada folha.
+  instrutorAssinatura?: string | null;
   empresas: { empresa: string; participantes: Linha[] }[];
   // Folha final com as assinaturas eletrônicas (forma, data e hora, código de verificação).
   evidencias?: { nome: string; empresa: string; forma: string; quando: string; codigo: string }[];
@@ -282,7 +284,20 @@ function folha(
     }
   }
 
-  // Instrutor
+  // Instrutor: a assinatura feita na tela fica acima da linha, centralizada.
+  if (dados.instrutorAssinatura) {
+    try {
+      const p = doc.getImageProperties(dados.instrutorAssinatura);
+      const maxL = 60;
+      const maxA = 11;
+      const escala = Math.min(maxL / p.width, maxA / p.height);
+      const w = p.width * escala;
+      const h = p.height * escala;
+      doc.addImage(dados.instrutorAssinatura, 'PNG', 105.1 - w / 2, 262.0 - h, w, h, 'assinatura-instrutor', 'FAST');
+    } catch {
+      // imagem inválida: a linha fica em branco para assinar no papel
+    }
+  }
   doc.setLineWidth(0.3);
   doc.line(64.9, 262.5, 152.4, 262.5);
   doc.setFont('helvetica', 'bold');
@@ -325,7 +340,7 @@ function folhaEvidencias(doc: JsPDF, dados: DadosLista) {
     doc.setFontSize(9);
     doc.text(`Integração de ${dataCurta(dados.data)}, obra ${dados.obra.toUpperCase()}. Instrutor(a): ${dados.instrutor}.`, 105, 24, { align: 'center' });
     const nota = doc.splitTextToSize(
-      'Assinaturas colhidas no Portal de Terceiros da Emais durante a integração. Quem não sabe assinar teve a presença registrada eletronicamente pelo instrutor, com data, hora e código de verificação guardados no portal.',
+      'Assinaturas colhidas no Portal de Terceiros da Emais durante a integração, inclusive a do instrutor(a). Quem não sabe assinar teve a presença registrada eletronicamente pelo instrutor, com data, hora e código de verificação guardados no portal.',
       181,
     ) as string[];
     doc.setFontSize(8);

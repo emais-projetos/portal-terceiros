@@ -123,6 +123,7 @@ const FUNCOES = {
   seg_resumo_obra: 'p_obra uuid, p_desde date',
   seg_resumo_fornecedor: 'p_desde date',
   assinar_integracao: 'p_integracao uuid, p_alocacao uuid, p_caminho text',
+  assinar_integracao_instrutor: 'p_integracao uuid, p_caminho text',
   salvar_lista_integracao: 'p_integracao uuid, p_caminho text',
   registrar_sem_assinatura: 'p_integracao uuid, p_alocacao uuid, p_registrar boolean',
   arquivos_sem_vinculo: 'p_horas integer, p_limite integer',

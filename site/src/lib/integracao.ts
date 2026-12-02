@@ -12,6 +12,9 @@ export type Integracao = {
   concluida_em: string | null;
   cancelada_em: string | null;
   lista_pdf: string | null;
+  instrutor_assinatura: string | null;
+  instrutor_assinado_em: string | null;
+  instrutor_codigo: string | null;
   integracoes_participantes: Participante[];
 };
 
@@ -27,7 +30,7 @@ export type Participante = {
 export async function lerIntegracoes(obraId: string): Promise<Integracao[]> {
   const { data: linhas, error } = await supabase
     .from('integracoes')
-    .select('id, obra_id, data, horario, local, responsavel, criado_em, concluida_em, cancelada_em, lista_pdf, integracoes_participantes(alocacao_id, presente, assinatura, assinado_em, nao_assina, codigo_assinatura)')
+    .select('id, obra_id, data, horario, local, responsavel, criado_em, concluida_em, cancelada_em, lista_pdf, instrutor_assinatura, instrutor_assinado_em, instrutor_codigo, integracoes_participantes(alocacao_id, presente, assinatura, assinado_em, nao_assina, codigo_assinatura)')
     .eq('obra_id', obraId)
     .is('cancelada_em', null)
     .order('data', { ascending: false })
@@ -110,6 +113,22 @@ export async function assinarIntegracao(integracaoId: string, alocacaoId: string
 }
 
 // Não sabe assinar: o portal gera um registro eletrônico (data, hora, código, quem registrou). Devolve o código.
+// Assinatura do instrutor(a): mesmo quadro dos participantes, arquivo <integracao>/instrutor-<hora>.png.
+export async function assinarInstrutor(integracaoId: string, original: Blob): Promise<{ caminho: string; codigo: string }> {
+  const png = await recortar(original);
+  const caminho = `${integracaoId}/instrutor-${Date.now()}.png`;
+  const { error: e1 } = await supabase.storage.from('integracoes').upload(caminho, png, { contentType: 'image/png', upsert: false });
+  if (e1) throw new Error(`Não foi possível gravar a assinatura: ${e1.message}`);
+  const { data, error } = await supabase.rpc('assinar_integracao_instrutor', { p_integracao: integracaoId, p_caminho: caminho });
+  if (error) throw error;
+  return { caminho, codigo: data as string };
+}
+
+export async function apagarAssinaturaInstrutor(integracaoId: string) {
+  const { error } = await supabase.rpc('assinar_integracao_instrutor', { p_integracao: integracaoId, p_caminho: null });
+  if (error) throw error;
+}
+
 export async function registrarSemAssinatura(integracaoId: string, alocacaoId: string, registrar: boolean): Promise<string | null> {
   const { data, error } = await supabase.rpc('registrar_sem_assinatura', { p_integracao: integracaoId, p_alocacao: alocacaoId, p_registrar: registrar });
   if (error) throw error;
@@ -198,9 +217,24 @@ async function lerEvidencias(integracaoId: string): Promise<Map<string, Particip
   return new Map(((data ?? []) as Participante[]).map((p) => [p.alocacao_id, p]));
 }
 
-async function gerarPdf(i: Pick<Integracao, 'id' | 'data' | 'responsavel' | 'concluida_em'>, obra: string, participantes: ParticipanteLista[]) {
-  const evid = await lerEvidencias(i.id);
+type Instrutor = Pick<Integracao, 'instrutor_assinatura' | 'instrutor_assinado_em' | 'instrutor_codigo'>;
+
+async function lerInstrutor(integracaoId: string): Promise<Instrutor | null> {
+  const { data, error } = await supabase
+    .from('integracoes')
+    .select('instrutor_assinatura, instrutor_assinado_em, instrutor_codigo')
+    .eq('id', integracaoId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Instrutor | null) ?? null;
+}
+
+type TurmaPdf = Pick<Integracao, 'id' | 'data' | 'responsavel' | 'concluida_em'>;
+
+async function gerarPdf(i: TurmaPdf, obra: string, participantes: ParticipanteLista[]) {
+  const [evid, instr] = await Promise.all([lerEvidencias(i.id), lerInstrutor(i.id)]);
   const caminhos = [...evid.values()].map((p) => p.assinatura).filter((c): c is string => !!c);
+  if (instr?.instrutor_assinatura) caminhos.push(instr.instrutor_assinatura);
   const [{ jsPDF }, modelo, logo, imagens] = await Promise.all([import('jspdf'), lerModeloLista(), lerLogo(), assinaturasEmDataUrl(caminhos)]);
   const lista = (i.concluida_em ? participantes.filter((p) => p.presente) : participantes).map((p) => ({ ...p, e: evid.get(p.alocacao_id) }));
   const porEmpresa = new Map<string, typeof lista>();
@@ -219,7 +253,11 @@ async function gerarPdf(i: Pick<Integracao, 'id' | 'data' | 'responsavel' | 'con
         })),
     }));
   if (empresas.length === 0) throw new Error('A turma não tem participantes para a lista.');
-  const evidencias = lista
+  const doInstrutor =
+    instr?.instrutor_assinatura && instr.instrutor_assinado_em && instr.instrutor_codigo
+      ? [{ nome: i.responsavel, empresa: 'Instrutor(a)', forma: 'Assinatura na tela', quando: dataHora(instr.instrutor_assinado_em), codigo: instr.instrutor_codigo }]
+      : [];
+  const evidencias = [...doInstrutor, ...lista
     .filter((p) => p.e?.codigo_assinatura && p.e.assinado_em)
     .sort((a, b) => a.empresa.localeCompare(b.empresa, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'))
     .map((p) => ({
@@ -228,8 +266,9 @@ async function gerarPdf(i: Pick<Integracao, 'id' | 'data' | 'responsavel' | 'con
       forma: p.e!.nao_assina ? 'Registro eletrônico' : 'Assinatura na tela',
       quando: dataHora(p.e!.assinado_em!),
       codigo: p.e!.codigo_assinatura!,
-    }));
-  return gerarListaPresenca(jsPDF, modelo, logo, { obra, data: i.data, instrutor: i.responsavel, empresas, evidencias });
+    }))];
+  const instrutorAssinatura = instr?.instrutor_assinatura ? imagens[instr.instrutor_assinatura] ?? null : null;
+  return gerarListaPresenca(jsPDF, modelo, logo, { obra, data: i.data, instrutor: i.responsavel, instrutorAssinatura, empresas, evidencias });
 }
 
 const nomeArquivo = (dataIso: string, obra: string) =>

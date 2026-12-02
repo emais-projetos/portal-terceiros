@@ -441,6 +441,13 @@ const TABELAS: Record<string, (modo: ModoDemo) => Linha[]> = {
   seg_modelos: () => referencia.seg_modelos as unknown as Linha[],
   funcoes: () => [...new Set(pessoas.map((p) => p.funcao))].map((nome, i) => ({ id: `d7000000-0000-4000-8000-0000000000${i}0`, nome })),
   usuarios: () => [],
+  integracoes: (m) => (m === 'fornecedor' ? [] : [{
+    id: 'd5000000-0000-4000-8000-000000000002', obra_id: O1, data: dias(0), horario: '07:30', local: 'Sala de integração do canteiro', responsavel: 'TST Exemplo',
+    criado_em: quando(-2), concluida_em: null, cancelada_em: null, lista_pdf: null, instrutor_assinatura: null, instrutor_assinado_em: null, instrutor_codigo: null,
+    integracoes_participantes: ['d3000000-0000-4000-8000-000000000001', 'd3000000-0000-4000-8000-000000000005'].map((alocacao_id) => ({
+      alocacao_id, presente: null, assinatura: null, assinado_em: null, nao_assina: false, codigo_assinatura: null,
+    })),
+  }]),
   pedidos_obra: () => [{
     id: 'd6300000-0000-4000-8000-000000000001', empresa_id: E2, obra_id: O2, numero_contrato: null, observacao: 'Equipe disponível a partir de dezembro', situacao: 'pendente',
     pedido_em: quando(-2), analisado_em: null, motivo_recusa: null, empresas: { razao_social: 'PINTURAS MODELO LTDA', cnpj: '22222222000182' }, obras: { nome: nomeObra(O2) },

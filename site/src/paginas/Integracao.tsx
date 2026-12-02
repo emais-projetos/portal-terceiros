@@ -8,7 +8,7 @@ import { data, diasAte, hojeIso } from '../lib/formato';
 import { lerAlocacoes, type AlocacaoResumo } from '../lib/admin';
 import { Assinatura } from '../componentes/Assinatura';
 import {
-  apagarAssinatura, assinarIntegracao, baixarListaGuardada, baixarListaPresenca, cancelarIntegracao, concluirIntegracao, criarIntegracao,
+  apagarAssinatura, apagarAssinaturaInstrutor, assinarInstrutor, assinarIntegracao, baixarListaGuardada, baixarListaPresenca, cancelarIntegracao, concluirIntegracao, criarIntegracao,
   guardarListaAssinada, lerIntegracoes, linksAssinaturas, registrarSemAssinatura, type Integracao,
 } from '../lib/integracao';
 
@@ -404,6 +404,8 @@ function ConfirmarPresenca({
   const [semAss, setSemAss] = useState<Record<string, string>>({});
   const [assinando, setAssinando] = useState<AlocacaoResumo | null>(null);
   const [semAssinar, setSemAssinar] = useState<AlocacaoResumo | null>(null);
+  const [instrutor, setInstrutor] = useState<{ caminho: string; codigo: string | null } | null>(null);
+  const [assinandoInstrutor, setAssinandoInstrutor] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -419,9 +421,11 @@ function ConfirmarPresenca({
     // Se já há assinaturas na tela, vêm marcados só os que assinaram; sem nenhuma, todos (conferência com a lista em papel).
     const registrados = [...Object.keys(ass), ...Object.keys(sem)];
     setPresentes(new Set(registrados.length ? registrados : ps.map((p) => p.alocacao_id)));
+    const inst = turma?.instrutor_assinatura ? { caminho: turma.instrutor_assinatura, codigo: turma.instrutor_codigo } : null;
+    setInstrutor(inst);
     setErro(null);
     setLinks({});
-    linksAssinaturas(Object.values(ass)).then(setLinks).catch(() => undefined);
+    linksAssinaturas([...Object.values(ass), ...(inst ? [inst.caminho] : [])]).then(setLinks).catch(() => undefined);
   }, [turma]);
 
   if (!turma) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
@@ -480,6 +484,31 @@ function ConfirmarPresenca({
     }
   }
 
+  async function gravarInstrutor(png: Blob) {
+    setErro(null);
+    try {
+      const r = await assinarInstrutor(turma!.id, png);
+      setInstrutor(r);
+      setAssinandoInstrutor(false);
+      linksAssinaturas([r.caminho]).then((l) => setLinks((x) => ({ ...x, ...l }))).catch(() => undefined);
+      void aoAssinar();
+    } catch (e) {
+      setErro(mensagemDeErro(e as Error));
+      setAssinandoInstrutor(false);
+    }
+  }
+
+  async function refazerInstrutor() {
+    setErro(null);
+    try {
+      await apagarAssinaturaInstrutor(turma!.id);
+      setInstrutor(null);
+      setAssinandoInstrutor(true);
+    } catch (e) {
+      setErro(mensagemDeErro(e as Error));
+    }
+  }
+
   async function refazer(a: AlocacaoResumo) {
     setErro(null);
     try {
@@ -500,6 +529,7 @@ function ConfirmarPresenca({
       <div className="formulario formulario-largo">
         <p className="apoio">
           Cada participante assina na tela e fica presente. Quem assinou no papel, marque à mão. Sem marca, fica ausente.
+          No fim, o instrutor(a) assina para registrar.
         </p>
         {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
         <ul className="lista-assinar">
@@ -539,19 +569,46 @@ function ConfirmarPresenca({
             );
           })}
         </ul>
+        <ul className="lista-assinar lista-instrutor">
+          <li className={instrutor ? 'presente' : 'falta-instrutor'}>
+            <span className="assinar-nome assinar-instrutor">
+              <span>
+                Instrutor(a): {turma.responsavel}
+                <small className="sub">{instrutor ? `Assinado${instrutor.codigo ? `, cód. ${instrutor.codigo}` : ''}` : 'Assinatura obrigatória para registrar a presença'}</small>
+              </span>
+            </span>
+            <span className="assinar-acao">
+              {instrutor ? (
+                <>
+                  {links[instrutor.caminho] ? <img src={links[instrutor.caminho]} alt={`Assinatura de ${turma.responsavel}`} className="assinatura-miniatura" /> : <span className="selo selo-liberado">Assinado</span>}
+                  <button type="button" className="botao botao-discreto botao-pequeno" onClick={refazerInstrutor}>Refazer</button>
+                </>
+              ) : (
+                <button type="button" className="botao botao-secundario botao-pequeno" onClick={() => setAssinandoInstrutor(true)}>Assinar como instrutor(a)</button>
+              )}
+            </span>
+          </li>
+        </ul>
         <p className="dica">
           {Object.keys(assinaturas).length} de {lista.length} assinaram na tela
           {Object.keys(semAss).length ? `, ${Object.keys(semAss).length} com registro eletrônico (não sabe assinar)` : ''}. Ao registrar, a lista de
           presença com as assinaturas é guardada no portal e baixada.
         </p>
         <div className="linha-botoes">
-          <button type="button" className="botao" onClick={() => aoConfirmar([...presentes])}>
+          <button
+            type="button"
+            className="botao"
+            disabled={!instrutor}
+            title={instrutor ? undefined : 'Falta a assinatura do instrutor(a)'}
+            onClick={() => aoConfirmar([...presentes])}
+          >
             Registrar {presentes.size} {presentes.size === 1 ? 'presente' : 'presentes'}{ausentes > 0 ? ` e ${ausentes} ${ausentes === 1 ? 'ausente' : 'ausentes'}` : ''}
           </button>
           <button type="button" className="botao botao-discreto" onClick={aoFechar}>Fechar</button>
         </div>
       </div>
       <Assinatura aberto={!!assinando} nome={assinando?.colaborador ?? ''} aoFechar={() => setAssinando(null)} aoConfirmar={gravar} />
+      <Assinatura aberto={assinandoInstrutor} nome={`${turma.responsavel}, instrutor(a)`} aoFechar={() => setAssinandoInstrutor(false)} aoConfirmar={gravarInstrutor} />
       <Dialogo aberto={!!semAssinar} titulo="Não sabe assinar" aoFechar={() => setSemAssinar(null)}>
         {semAssinar && (
           <div className="formulario formulario-largo">

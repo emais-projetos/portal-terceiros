@@ -523,7 +523,9 @@ select teste.bloqueado('Integração: fornecedor registra sem assinatura', $q$se
 select teste.bloqueado('Integração: fornecedor guarda lista', $q$select salvar_lista_integracao('80000000-0000-0000-0000-000000000001', 'x')$q$);
 select teste.bloqueado('Integração: fornecedor envia arquivo', $q$insert into storage.objects (bucket_id, name) values ('integracoes', '80000000-0000-0000-0000-000000000001/50000000-0000-0000-0000-000000000001-1.png')$q$);
 select teste.igual('Integração: fornecedor lê arquivo', $q$select 1 from storage.objects where bucket_id = 'integracoes'$q$, 0);
+select teste.bloqueado('Integração: fornecedor assina como instrutor', $q$select assinar_integracao_instrutor('80000000-0000-0000-0000-000000000001', null)$q$);
 select teste.entrar(:G1);
+select teste.bloqueado('Integração: engenharia assina como instrutor', $q$select assinar_integracao_instrutor('80000000-0000-0000-0000-000000000001', null)$q$);
 select teste.bloqueado('Integração: engenharia assina', $q$select assinar_integracao('80000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', null)$q$);
 select teste.entrar(:T1);
 select teste.bloqueado('Integração: TST assina em outra obra', $q$select assinar_integracao('80000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', null)$q$);
@@ -543,7 +545,19 @@ select teste.igual('Integração (controle): não sabe assinar gera registro ele
 select teste.sair();
 update alocacoes set data_integracao = current_date - 100, integracao_provisoria = true where id = :AL1;
 select teste.entrar(:T1);
+-- Assinatura do instrutor (083): obrigatória para registrar a presença.
+select teste.bloqueado('Integração: registrar sem a assinatura do instrutor', $q$select concluir_integracao('$q$ || :'TI' || $q$', '{}')$q$);
+select teste.bloqueado('Integração: instrutor assina em outra obra', $q$select assinar_integracao_instrutor('80000000-0000-0000-0000-000000000002', null)$q$);
+select teste.bloqueado('Integração: instrutor com arquivo de participante', $q$select assinar_integracao_instrutor('$q$ || :'TI' || $q$', '$q$ || :'TI' || $q$/50000000-0000-0000-0000-000000000001-1.png')$q$);
+select teste.bloqueado('Integração: instrutor sem arquivo enviado', $q$select assinar_integracao_instrutor('$q$ || :'TI' || $q$', '$q$ || :'TI' || $q$/instrutor-9.png')$q$);
+insert into storage.objects (bucket_id, name) values ('integracoes', :'TI' || '/instrutor-1.png');
+select assinar_integracao_instrutor(:'TI', :'TI' || '/instrutor-1.png');
+select teste.sair();
+select teste.igual('Integração (controle): assinatura do instrutor com código, data, quem e IP', $q$select 1 from integracoes where instrutor_assinatura like '%/instrutor-1.png' and instrutor_assinado_em is not null and instrutor_assinado_por = 'b0000000-0000-0000-0000-000000000001' and instrutor_codigo ~ '^[0-9A-F]{4}-[0-9A-F]{4}$'$q$, 1);
+select teste.igual('Integração (controle): assinatura do instrutor no histórico', $q$select 1 from eventos where tabela = 'integracoes' and acao = 'instrutor_assinou'$q$, 1);
+select teste.entrar(:T1);
 select concluir_integracao(:'TI', '{}');
+select teste.bloqueado('Integração: instrutor assina depois de concluída', $q$select assinar_integracao_instrutor('$q$ || :'TI' || $q$', null)$q$);
 insert into storage.objects (bucket_id, name) values ('integracoes', :'TI' || '/lista-de-presenca-1.pdf');
 select salvar_lista_integracao(:'TI', :'TI' || '/lista-de-presenca-1.pdf');
 select teste.bloqueado('Integração: assinar depois de concluída', $q$select assinar_integracao('$q$ || :'TI' || $q$', '50000000-0000-0000-0000-000000000001', null)$q$);
@@ -553,11 +567,15 @@ select teste.igual('Integração (controle): lista assinada guardada', $q$select
 update alocacoes set data_integracao = current_date - 100, integracao_provisoria = false where id = :AL1;
 select teste.entrar(:T1);
 select (criar_integracao('10000000-0000-0000-0000-000000000001', current_date, '8h', 'sala', 'Tst Um', array['50000000-0000-0000-0000-000000000001']::uuid[])).id as "TI2" \gset
+insert into storage.objects (bucket_id, name) values ('integracoes', :'TI2' || '/instrutor-1.png');
+select assinar_integracao_instrutor(:'TI2', :'TI2' || '/instrutor-1.png');
 select concluir_integracao(:'TI2', '{}');
 select teste.sair();
 select teste.igual('Integração: falta não apaga integração real', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-000000000001' and data_integracao = current_date - 100$q$, 1);
 select teste.entrar(:T1);
 select (criar_integracao('10000000-0000-0000-0000-000000000001', current_date, '8h', 'sala', 'Tst Um', array['50000000-0000-0000-0000-000000000001']::uuid[])).id as "TI3" \gset
+insert into storage.objects (bucket_id, name) values ('integracoes', :'TI3' || '/instrutor-1.png');
+select assinar_integracao_instrutor(:'TI3', :'TI3' || '/instrutor-1.png');
 select concluir_integracao(:'TI3', array['50000000-0000-0000-0000-000000000001']::uuid[]);
 select teste.sair();
 select teste.igual('Integração (controle): presente recebe a data real', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-000000000001' and data_integracao = current_date and not integracao_provisoria$q$, 1);
