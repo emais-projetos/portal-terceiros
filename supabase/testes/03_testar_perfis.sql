@@ -903,9 +903,38 @@ select teste.igual('Análise automática: colaborador bloqueado vai para anális
 update colaboradores set bloqueado = false, bloqueio_motivo = null, bloqueado_em = null where id = '40000000-0000-0000-0000-00000000000b';
 select teste.igual('Análise automática (controle): com tudo em dia vai para análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'em_analise' and inicio_conferencia is not null$q$, 1);
 select teste.igual('Análise automática (controle): fica no histórico', $q$select 1 from eventos where registro_id = '50000000-0000-0000-0000-00000000000b' and acao = 'enviada_analise_automatica'$q$, 1);
+-- Status pelos documentos (082): com o fornecedor <-> em análise sozinho, qualquer que seja o caminho do anexo.
 update alocacoes set status = 'pendente_fornecedor' where id = '50000000-0000-0000-0000-00000000000b';
-update colaboradores set situacao = 'ativo' where id = '40000000-0000-0000-0000-00000000000b';
-select teste.igual('Análise automática: pendente do fornecedor volta sozinho para análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'pendente_fornecedor'$q$, 1);
+select teste.igual('Status pelos documentos: com o fornecedor sem nada faltando volta para análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'em_analise'$q$, 1);
+select teste.igual('Status pelos documentos (controle): mudança fica no histórico', $q$select 1 from eventos where registro_id = '50000000-0000-0000-0000-00000000000b' and acao = 'status_automatico' and detalhe->>'para' = 'em_analise'$q$, 1);
+select id as "STB", tipo_codigo as "STT" from documentos
+ where colaborador_id = '40000000-0000-0000-0000-00000000000b' and dispensado and status = 'aprovado' order by tipo_codigo limit 1 \gset
+select teste.entrar(:A);
+select desfazer_dispensa(:'STB', 'Passou a ser exigido');
+select teste.sair();
+select teste.igual('Status pelos documentos: em análise com documento faltando vai para o fornecedor', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'pendente_fornecedor'$q$, 1);
+select teste.igual('Status pelos documentos (controle): motivo diz o que falta', $q$select 1 from eventos where registro_id = '50000000-0000-0000-0000-00000000000b' and acao = 'status_automatico' and detalhe->>'motivo' like 'Falta: %não enviado%'$q$, 1);
+select teste.entrar(:F1);
+insert into documentos (id, tipo_codigo, empresa_id, colaborador_id, data_emissao, aceite_lgpd_em)
+  values ('60000000-0000-0000-0000-0000000000b1', :'STT', :E1, '40000000-0000-0000-0000-00000000000b', current_date, now());
+select teste.sair();
+select teste.igual('Status pelos documentos: fornecedor anexa o que faltava e volta para análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'em_analise'$q$, 1);
+select teste.entrar(:A);
+select devolver_documento('60000000-0000-0000-0000-0000000000b1', 'Documento ilegível');
+select teste.sair();
+select teste.igual('Status pelos documentos: devolução manda para o fornecedor', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'pendente_fornecedor'$q$, 1);
+select teste.entrar(:F1);
+insert into documentos (id, tipo_codigo, empresa_id, colaborador_id, data_emissao, aceite_lgpd_em)
+  values ('60000000-0000-0000-0000-0000000000b2', :'STT', :E1, '40000000-0000-0000-0000-00000000000b', current_date, now());
+select teste.sair();
+select teste.igual('Status pelos documentos (controle): reenvio volta para análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'em_analise'$q$, 1);
+-- Mudança sem evento (como um vencimento com o passar dos dias): a rotina diária acerta.
+set session_replication_role = replica;
+update documentos set status = 'devolvido' where id = '60000000-0000-0000-0000-0000000000b2';
+set session_replication_role = origin;
+select teste.igual('Status pelos documentos (controle): sem a rotina continua em análise', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'em_analise'$q$, 1);
+select processar_pendencias_liberacao();
+select teste.igual('Status pelos documentos: rotina diária manda para o fornecedor', $q$select 1 from alocacoes where id = '50000000-0000-0000-0000-00000000000b' and status = 'pendente_fornecedor'$q$, 1);
 delete from eventos where registro_id in ('50000000-0000-0000-0000-00000000000b', '50000000-0000-0000-0000-00000000000c');
 delete from documentos where colaborador_id = '40000000-0000-0000-0000-00000000000b' or (colaborador_id is null and dados->>'motivo_dispensa' = 'teste da análise automática');
 delete from alocacoes where colaborador_id = '40000000-0000-0000-0000-00000000000b';
