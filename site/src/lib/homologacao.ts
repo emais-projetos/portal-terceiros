@@ -2,7 +2,7 @@ import type { PausaObra } from './pausas';
 // Homologação de fornecedores (Suprimentos), contratos e liberação do portal (administrativo).
 // As regras ficam no banco (migração 055); aqui só chamamos as funções e montamos os dados para as telas.
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { supabase, enderecoDoSite } from './supabase';
+import { supabase } from './supabase';
 import { nomeSeguro, tipoDoArquivo } from './fornecedor';
 import { editarAcesso, lerAcessosFornecedores, type Acesso } from './admin';
 
@@ -391,7 +391,7 @@ export async function cadastrarFornecedor(dados: {
   }
   // Cria o login do fornecedor (primeiro acesso por código) e coloca o convite da homologação na fila.
   const { error: e2 } = await supabase.functions.invoke('gerenciar-acesso', {
-    body: { acao: 'criar', nome: dados.razao, email: dados.email, perfil: 'fornecedor', empresas: [empresaId], obras: [], enviar: false, destino: enderecoDoSite },
+    body: { acao: 'criar', nome: dados.razao, email: dados.email, perfil: 'fornecedor', empresas: [empresaId], obras: [], enviar: false },
   });
   if (e2) {
     try {
@@ -631,7 +631,7 @@ export async function marcarEnviadoOutlook(envioId: string) {
 // Fornecedor em homologação que ficou sem acesso: o Suprimentos cria o login com o e-mail certo.
 export async function criarAcessoFornecedor(empresaId: string, nome: string, email: string) {
   const { error } = await supabase.functions.invoke('gerenciar-acesso', {
-    body: { acao: 'criar', nome, email, perfil: 'fornecedor', empresas: [empresaId], obras: [], enviar: false, destino: enderecoDoSite },
+    body: { acao: 'criar', nome, email, perfil: 'fornecedor', empresas: [empresaId], obras: [], enviar: false },
   });
   if (error) await erroDaFuncao(error);
 }

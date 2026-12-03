@@ -819,18 +819,6 @@
 "maximo": 30,
 "unidade": "dias úteis",
 "ordem": 10
-},
-{
-"chave": "convite_validade_dias",
-"valor": "7",
-"descricao": "Por quantos dias o link do e-mail de acesso (primeiro acesso ou nova senha) funciona. Depois disso, é preciso enviar outro pelo botão Enviar acesso.",
-"rotulo": "Validade do link de acesso",
-"grupo": "Acesso ao portal",
-"tipo": "inteiro",
-"minimo": 1,
-"maximo": 30,
-"unidade": "dias",
-"ordem": 10
 }
 ],
 "homologacao_tipos": [

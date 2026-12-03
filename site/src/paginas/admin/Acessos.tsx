@@ -11,9 +11,9 @@ import { nomesPerfil, useSessao, type Perfil } from '../../lib/sessao';
 import { formatarCnpj } from '../../lib/consultas';
 import { cnpjValido, soDigitos } from '../../lib/formato';
 import {
-  alterarAtivo, lerAcessosFornecedores, mudarAtivoAcesso, cadastrarEmpresa, copiarTexto, criarAcesso, editarAcesso, enviarAcesso, gerarLinkAcesso, lerAcessos, lerEmpresas, lerEnvioAutomatico,
+  alterarAtivo, lerAcessosFornecedores, mudarAtivoAcesso, cadastrarEmpresa, copiarTexto, criarAcesso, editarAcesso, enviarAcesso, lerAcessos, lerEmpresas, lerEnvioAutomatico,
   lerEmailsDasEmpresas, lerObras, ligarEmpresasObras, linkOutlook, salvarEmailsEmpresa, type EmailsEmpresa,
-  type Acesso, type EmpresaOpcao, type LinkAcesso, type Obra,
+  type Acesso, type EmpresaOpcao, type AcessoCriado, type Obra,
 } from '../../lib/admin';
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,7 +84,7 @@ function TelaAcessos({ sup }: { sup: boolean }) {
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [novoAberto, setNovoAberto] = useState(false);
-  const [link, setLink] = useState<LinkAcesso | null>(null);
+  const [link, setLink] = useState<AcessoCriado | null>(null);
   const [envio, setEnvio] = useState<Acesso | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [editando, setEditando] = useState<Acesso | null>(null);
@@ -143,19 +143,6 @@ function TelaAcessos({ sup }: { sup: boolean }) {
   }, [acessos, busca, filtro, obrasDoAcesso]);
 
   const semAcesso = empresas.filter((e) => !e.temAcesso).length;
-
-  async function pedirLink(a: Acesso) {
-    setErro(null);
-    setEnvio(null);
-    setOcupado(a.id);
-    try {
-      setLink(await gerarLinkAcesso(a.id));
-    } catch (e) {
-      setErro(mensagemDeErro(e as Error));
-    } finally {
-      setOcupado(null);
-    }
-  }
 
   async function trocarAtivo(a: Acesso) {
     if (a.id === usuario?.id) return;
@@ -318,14 +305,13 @@ function TelaAcessos({ sup }: { sup: boolean }) {
       <ConfirmarEnvio
         acesso={envio}
         aoFechar={() => setEnvio(null)}
-        aoGerarLink={(a) => pedirLink(a)}
         aoEnviar={async (msg) => {
           setEnvio(null);
           setOk(msg);
           await carregar();
         }}
       />
-      <EnvioDoLink link={link} empresas={acessos?.find((a) => a.id === link?.usuario_id)?.empresas ?? []} aoFechar={() => setLink(null)} />
+      <MensagemAcesso acesso={link} empresas={acessos?.find((a) => a.id === link?.usuario_id)?.empresas ?? []} aoFechar={() => setLink(null)} />
         </>
       )}
     </Pagina>
@@ -340,7 +326,7 @@ function NovoAcesso({
   obras: Obra[];
   aoNovaEmpresa: (e: EmpresaOpcao) => void;
   aoFechar: () => void;
-  aoCriar: (l: LinkAcesso) => void;
+  aoCriar: (l: AcessoCriado) => void;
 }) {
   const soFornecedor = useContext(SoFornecedor);
   const [perfil, setPerfil] = useState<Perfil>('fornecedor');
@@ -440,14 +426,14 @@ function NovoAcesso({
 
         <label className="opcao">
           <input type="checkbox" checked={enviarConvite} onChange={(e) => setEnviarConvite(e.target.checked)} />
-          <span>Enviar o convite por e-mail pelo envio automático (desmarque para gerar o link e mandar pelo Outlook)</span>
+          <span>Enviar o convite por e-mail pelo envio automático (desmarque para mandar o texto pelo seu Outlook)</span>
         </label>
 
         {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
 
         <div className="linha-botoes">
           <button className="botao" type="submit" disabled={!valido || enviando}>
-            {enviando ? 'Criando' : enviarConvite ? 'Criar acesso e enviar convite' : 'Criar acesso e gerar link'}
+            {enviando ? 'Criando' : enviarConvite ? 'Criar acesso e enviar convite' : 'Criar acesso'}
           </button>
           <button className="botao botao-discreto" type="button" onClick={aoFechar}>Cancelar</button>
         </div>
@@ -869,54 +855,56 @@ function EditarAcesso({
   );
 }
 
-export function EnvioDoLink({ link, empresas, aoFechar }: { link: LinkAcesso | null; empresas: { razao_social: string }[]; aoFechar: () => void }) {
+// Mensagem para mandar pelo Outlook quando o convite não entrou no envio automático. Não leva link de entrada:
+// a pessoa cria a senha na tela do portal, com o código que chega só no e-mail dela.
+export function MensagemAcesso({ acesso, empresas, aoFechar }: { acesso: AcessoCriado | null; empresas: { razao_social: string }[]; aoFechar: () => void }) {
   const [copiado, setCopiado] = useState<string | null>(null);
-  useEffect(() => setCopiado(null), [link]);
-  if (!link) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
+  useEffect(() => setCopiado(null), [acesso]);
+  if (!acesso) return <Dialogo aberto={false} titulo="" aoFechar={aoFechar}>{null}</Dialogo>;
 
-  const primeiroNome = link.nome.split(' ')[0];
+  const primeiroNome = acesso.nome.split(' ')[0];
   const motivo =
-    link.perfil === 'fornecedor'
+    acesso.perfil === 'fornecedor'
       ? `É por ele que ${empresas.length === 1 ? `a ${empresas[0].razao_social}` : 'as suas empresas'} vai cadastrar os colaboradores e enviar a documentação para as obras da Emais.`
-      : link.perfil === 'tst'
+      : acesso.perfil === 'tst'
         ? 'É por ele que você vai consultar os colaboradores das suas obras e dar a validação final da segurança do trabalho.'
-        : link.perfil === 'engenharia'
+        : acesso.perfil === 'engenharia'
           ? 'É por ele que você vai acompanhar, nas suas obras, a integração dos terceiros, a situação dos documentos e a medição de cada empresa, com quem está liberado para pagamento.'
-        : link.perfil === 'suprimentos'
+        : acesso.perfil === 'suprimentos'
           ? 'É por ele que você vai cadastrar e homologar os fornecedores novos e registrar os contratos de cada obra.'
         : 'É por ele que você vai conferir a documentação dos terceiros e liberar os colaboradores para as obras.';
-  const assunto = link.primeiro_acesso ? 'Seu acesso ao Portal de Terceiros da Emais' : 'Nova senha do Portal de Terceiros da Emais';
-  const corpo = link.primeiro_acesso
-    ? `Olá, ${primeiroNome},\n\nSeu acesso ao Portal de Terceiros do Grupo Emais foi criado. ${motivo}\n\nPara criar sua senha, abra o link abaixo. Ele só pode ser usado uma vez e vale por tempo limitado; se não funcionar, responda este e-mail que mandamos outro.\n\n${link.link}\n\nDepois, entre sempre por ${enderecoDoSite} com o e-mail ${link.email}.\n\nAtenciosamente,\nGente e Gestão\nGrupo Emais`
-    : `Olá, ${primeiroNome},\n\nSegue o link para criar uma nova senha no Portal de Terceiros do Grupo Emais. Ele só pode ser usado uma vez e vale por tempo limitado.\n\n${link.link}\n\nDepois, entre por ${enderecoDoSite} com o e-mail ${link.email}.\n\nAtenciosamente,\nGente e Gestão\nGrupo Emais`;
+  const assunto = 'Seu acesso ao Portal de Terceiros da Emais';
+  const corpo =
+    `Olá, ${primeiroNome},\n\nSeu acesso ao Portal de Terceiros do Grupo Emais foi criado. ${motivo}\n\n` +
+    `Para entrar pela primeira vez:\n1. Abra ${enderecoDoSite}\n2. Clique em Primeiro acesso ou esqueci a senha\n3. Digite o e-mail ${acesso.email}\n` +
+    `4. Digite o código que vai chegar neste e-mail e crie a sua senha\n\nDepois, entre sempre por ${enderecoDoSite} com o e-mail ${acesso.email} e a sua senha.\n\n` +
+    'Atenciosamente,\nGente e Gestão\nGrupo Emais';
 
-  async function copiar(texto: string, qual: string) {
+  async function copiar(texto: string) {
     try {
       await copiarTexto(texto);
-      setCopiado(qual);
+      setCopiado('texto');
     } catch {
       setCopiado('falhou');
     }
   }
 
   return (
-    <Dialogo aberto titulo={link.primeiro_acesso ? 'Acesso criado' : 'Link de nova senha'} aoFechar={aoFechar} largura="larga">
+    <Dialogo aberto titulo="Acesso criado" aoFechar={aoFechar} largura="larga">
       <div className="formulario formulario-largo">
         <p className="apoio">
-          Envie o e-mail abaixo para <strong>{link.email}</strong> pelo seu Outlook. Este link do Supabase vence em pouco tempo; para um link
-          que dure mais, use Enviar acesso, que manda pelo envio automático.
+          Se quiser avisar agora, envie o e-mail abaixo para <strong>{acesso.email}</strong> pelo seu Outlook. Ele não leva link de entrada:
+          a pessoa cria a senha na tela do portal, com o código que chega só no e-mail dela.
         </p>
         <div className="previa-email">
           <p><span className="sub">Assunto</span> {assunto}</p>
           <pre>{corpo}</pre>
         </div>
         <div className="linha-botoes">
-          <a className="botao" href={linkOutlook(link.email, assunto, corpo)}>Abrir no Outlook</a>
-          <button className="botao botao-secundario" type="button" onClick={() => copiar(corpo, 'texto')}>Copiar texto</button>
-          <button className="botao botao-discreto" type="button" onClick={() => copiar(link.link, 'link')}>Copiar só o link</button>
+          <a className="botao" href={linkOutlook(acesso.email, assunto, corpo)}>Abrir no Outlook</a>
+          <button className="botao botao-secundario" type="button" onClick={() => copiar(corpo)}>Copiar texto</button>
         </div>
         {copiado === 'texto' && <p className="aviso aviso-ok" role="status">Texto copiado.</p>}
-        {copiado === 'link' && <p className="aviso aviso-ok" role="status">Link copiado.</p>}
         {copiado === 'falhou' && <p className="aviso aviso-erro" role="alert">O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.</p>}
       </div>
     </Dialogo>
@@ -924,11 +912,10 @@ export function EnvioDoLink({ link, empresas, aoFechar }: { link: LinkAcesso | n
 }
 
 function ConfirmarEnvio({
-  acesso, aoFechar, aoGerarLink, aoEnviar,
+  acesso, aoFechar, aoEnviar,
 }: {
   acesso: Acesso | null;
   aoFechar: () => void;
-  aoGerarLink: (a: Acesso) => void;
   aoEnviar: (mensagem: string) => void;
 }) {
   const [cfg, setCfg] = useState<{ testePara: string; pausado: boolean } | null>(null);
@@ -953,7 +940,7 @@ function ConfirmarEnvio({
     try {
       const r = await enviarAcesso(acesso.id);
       aoEnviar(
-        `${r.convite.tipo === 'primeiro_acesso' ? 'Convite' : 'Link de nova senha'} para ${r.email} na fila. ` +
+        `${r.convite.tipo === 'primeiro_acesso' ? 'Convite' : 'Nova senha'} para ${r.email} na fila. ` +
           (cfg?.testePara ? `Modo de teste ligado: vai para ${cfg.testePara}.` : 'Sai pelo envio automático em até 10 minutos (dias úteis, das 7h às 19h).'),
       );
     } catch (e) {
@@ -968,20 +955,17 @@ function ConfirmarEnvio({
       <div className="formulario formulario-largo">
         <p className="apoio">
           {primeiro
-            ? <>Vai para <strong>{acesso.email}</strong> o e-mail de primeiro acesso, com o link para criar a senha.</>
-            : <>Esta pessoa já entrou no portal. Vai para <strong>{acesso.email}</strong> o e-mail com o link para criar uma nova senha.</>}{' '}
-          O texto é o de Acessos &gt; E-mails, e o link vale pelos dias definidos em Acessos &gt; Regras.
+            ? <>Vai para <strong>{acesso.email}</strong> o e-mail de primeiro acesso, com o passo a passo para criar a senha.</>
+            : <>Esta pessoa já entrou no portal. Vai para <strong>{acesso.email}</strong> o e-mail com o passo a passo para criar uma nova senha.</>}{' '}
+          O e-mail não leva link de entrada: a pessoa cria a senha na tela do portal, com o código que chega só no e-mail dela.
+          O texto é o de Acessos &gt; E-mails.
         </p>
         {naFila && <p className="aviso">Já existe um envio na fila para esta pessoa. Enviar de novo troca o anterior.</p>}
-        {acesso.convite?.situacao_envio === 'enviado' && !acesso.convite.usado_em && (
-          <p className="sub">O link enviado em {hora(acesso.convite.enviado_em!)} deixa de valer quando sair o novo.</p>
-        )}
         {cfg?.testePara && <p className="aviso">Modo de teste ligado em Acessos &gt; Regras: o e-mail vai para {cfg.testePara}, com o destinatário real no assunto.</p>}
         {cfg?.pausado && <p className="aviso">O envio automático está pausado em Acessos &gt; Regras. O e-mail fica na fila até voltar.</p>}
         {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
         <div className="linha-botoes">
           <button className="botao" type="button" disabled={enviando || !cfg} onClick={enviar}>{enviando ? 'Enviando' : 'Enviar pelo envio automático'}</button>
-          <button className="botao botao-secundario" type="button" disabled={enviando} onClick={() => aoGerarLink(acesso)}>Gerar link para o Outlook</button>
           <button className="botao botao-discreto" type="button" onClick={aoFechar}>Cancelar</button>
         </div>
       </div>

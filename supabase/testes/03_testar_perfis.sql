@@ -1262,6 +1262,11 @@ select incluir_item_homologacao('Certificado ISO 9001', 'anexo', true, 365) as "
 select teste.bloqueado('Itens: pergunta repetida', $q$select incluir_item_homologacao('data de abertura da filial', 'texto', false)$q$);
 select teste.sair();
 select teste.igual('Itens: pergunta e documento criados', format($q$select 1 from homologacao_campos where campo = %L and formato = 'data' and obrigatorio and personalizado union all select 1 from homologacao_tipos where codigo = %L and validade_dias = 365 and personalizado$q$, :'IP', :'IA'), 2);
+-- Acesso sem link de entrada (084): convite e nova senha só com o passo a passo do código.
+select teste.igual('Acesso sem link: convite e nova senha sem link nem validade', $q$select 1 from modelos_email where tipo in ('convite_acesso', 'nova_senha_acesso') and (corpo ~ '[{](link|validade)[}]' or '{link}' = any (campos)) $q$, 0);
+select teste.igual('Acesso sem link (controle): textos levam o passo a passo do código', $q$select 1 from modelos_email where tipo in ('convite_acesso', 'nova_senha_acesso') and corpo like '%Primeiro acesso ou esqueci a senha%' and corpo like '%{endereco_portal}%'$q$, 2);
+select teste.igual('Acesso sem link: nenhum convite com código de entrada', $q$select 1 from convites_acesso where token_hash is not null$q$, 0);
+select teste.igual('Acesso sem link: sem o parâmetro da validade do link', $q$select 1 from parametros where chave = 'convite_validade_dias'$q$, 0);
 -- E-mails: o Suprimentos só vê e edita os da homologação
 select teste.entrar(:S1);
 select teste.igual('E-mails: Suprimentos vê os da homologação', $q$select 1 from modelos_email$q$, 5);

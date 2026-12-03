@@ -1,6 +1,6 @@
 import { emailsNotificacao } from './formato';
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { supabase, enderecoDoSite } from './supabase';
+import { supabase } from './supabase';
 import type { StatusAlocacao } from './consultas';
 import type { Perfil } from './sessao';
 import type { SituacaoPendencia } from './formato';
@@ -152,21 +152,18 @@ export async function lerObras(): Promise<Obra[]> {
   return data ?? [];
 }
 
-export type LinkAcesso = {
+export type AcessoCriado = {
   usuario_id: string;
   nome: string;
   email: string;
   perfil: Perfil;
-  link: string;
   primeiro_acesso: boolean;
   convite_id?: string | null;
   convite_erro?: string;
 };
 
-async function chamarFuncaoAcesso(corpo: Record<string, unknown>): Promise<LinkAcesso> {
-  const { data, error } = await supabase.functions.invoke('gerenciar-acesso', {
-    body: { ...corpo, destino: enderecoDoSite },
-  });
+async function chamarFuncaoAcesso(corpo: Record<string, unknown>): Promise<AcessoCriado> {
+  const { data, error } = await supabase.functions.invoke('gerenciar-acesso', { body: corpo });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const detalhe = await error.context.json().catch(() => null);
@@ -174,7 +171,7 @@ async function chamarFuncaoAcesso(corpo: Record<string, unknown>): Promise<LinkA
     }
     throw error;
   }
-  return data as LinkAcesso;
+  return data as AcessoCriado;
 }
 
 export function criarAcesso(dados: { nome: string; email: string; perfil: Perfil; empresas: string[]; obras: string[]; enviar: boolean }) {
@@ -214,36 +211,9 @@ export async function cadastrarEmpresa(dados: {
   return { id, razao_social: dados.razao_social, cnpj: dados.cnpj, temAcesso: false, obras: dados.obras, contratos: {} };
 }
 
-export function gerarLinkAcesso(usuarioId: string) {
-  return chamarFuncaoAcesso({ acao: 'link', usuario_id: usuarioId });
-}
-
 // Convite pelo envio automático: entra na fila e o n8n manda o e-mail.
 export async function enviarAcesso(usuarioId: string) {
   return (await chamarFuncaoAcesso({ acao: 'enviar', usuario_id: usuarioId })) as unknown as { nome: string; email: string; convite: ConviteAcesso };
-}
-
-// Página /acesso (pública): confere e usa o convite do e-mail.
-export type SituacaoConvite = {
-  situacao: 'valido' | 'ok' | 'usado' | 'vencido' | 'substituido' | 'desativado' | 'invalido';
-  tipo?: 'primeiro_acesso' | 'nova_senha';
-  primeiro_nome?: string;
-  email?: string;
-  link?: string;
-};
-
-export async function consultarConvite(codigo: string, usar: boolean): Promise<SituacaoConvite> {
-  const { data, error } = await supabase.functions.invoke('resgatar-convite', {
-    body: { acao: usar ? 'usar' : 'ver', codigo, destino: enderecoDoSite },
-  });
-  if (error) {
-    if (error instanceof FunctionsHttpError) {
-      const detalhe = await error.context.json().catch(() => null);
-      throw new Error(detalhe?.erro ?? 'Não foi possível concluir.');
-    }
-    throw error;
-  }
-  return data as SituacaoConvite;
 }
 
 export async function alterarAtivo(usuarioId: string, ativo: boolean) {

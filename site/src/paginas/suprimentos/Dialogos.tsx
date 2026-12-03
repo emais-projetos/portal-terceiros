@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialogo } from '../../componentes/Dialogo';
-import { copiarTexto, enviarAcesso, gerarLinkAcesso, linkOutlook, mudarAtivoAcesso, type Acesso, type LinkAcesso } from '../../lib/admin';
-import { EnvioDoLink } from '../admin/Acessos';
+import { copiarTexto, enviarAcesso, linkOutlook, mudarAtivoAcesso, type Acesso } from '../../lib/admin';
 import { data as dataBr } from '../../lib/formato';
 import { mensagemDeErro } from '../../lib/supabase';
 import { cnpjValido, hojeIso, somarDias, soDigitos, tamanhoArquivo } from '../../lib/formato';
@@ -644,7 +643,6 @@ export function AcessoDaEmpresa({ fornecedor, acesso, acessos, aoMudar }: { forn
   const [trocando, setTrocando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [link, setLink] = useState<LinkAcesso | null>(null);
 
   useEffect(() => {
     setEmail(acesso ? acesso.email : fornecedor.email_acesso ?? String(fornecedor.dados.email_empresa ?? ''));
@@ -723,29 +721,11 @@ export function AcessoDaEmpresa({ fornecedor, acesso, acessos, aoMudar }: { forn
                     onClick={() =>
                       fazer(async () => {
                         const r = await enviarAcesso(acesso.id);
-                        return `${acesso.ultimo_login ? 'Link de nova senha' : 'Convite'} na fila do envio automático para ${r.email}.`;
+                        return `${acesso.ultimo_login ? 'Nova senha' : 'Convite'} na fila do envio automático para ${r.email}.`;
                       })
                     }
                   >
                     Enviar acesso
-                  </button>
-                  <button
-                    type="button"
-                    className="botao botao-secundario botao-pequeno"
-                    disabled={ocupado}
-                    onClick={async () => {
-                      setOcupado(true);
-                      setErro(null);
-                      try {
-                        setLink(await gerarLinkAcesso(acesso.id));
-                      } catch (e) {
-                        setErro(mensagemDeErro(e as Error));
-                      } finally {
-                        setOcupado(false);
-                      }
-                    }}
-                  >
-                    Copiar texto do acesso
                   </button>
                 </>
               )}
@@ -817,7 +797,7 @@ export function AcessoDaEmpresa({ fornecedor, acesso, acessos, aoMudar }: { forn
                   if (emHomologacao) await reenviarConvite(fornecedor.empresa_id);
                   return existente
                     ? `${fornecedor.razao_social} entrou no acesso de ${existente.nome} (${existente.email}).`
-                    : `Acesso criado com ${limpo}.${emHomologacao ? ' O convite da homologação foi refeito para este e-mail.' : ' Use "Enviar acesso" ou "Copiar texto do acesso" para mandar o convite.'}`;
+                    : `Acesso criado com ${limpo}.${emHomologacao ? ' O convite da homologação foi refeito para este e-mail.' : ' Use "Enviar acesso" para mandar o convite.'}`;
                 })
               }
             >
@@ -827,7 +807,6 @@ export function AcessoDaEmpresa({ fornecedor, acesso, acessos, aoMudar }: { forn
         </>
       )}
       {erro && <p className="aviso aviso-erro" role="alert">{erro}</p>}
-      <EnvioDoLink link={link} empresas={acesso?.empresas ?? []} aoFechar={() => setLink(null)} />
     </fieldset>
   );
 }

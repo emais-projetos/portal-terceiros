@@ -418,16 +418,6 @@ async function avisosDeLiberacao(cfg: Awaited<ReturnType<typeof parametros>>): P
 
 const PORTAL = 'https://emais-projetos.github.io/portal-terceiros/';
 
-async function resumoHash(texto: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function codigoAleatorio(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function motivoDoPerfil(perfil: string, empresas: string[]): string {
   if (perfil === 'fornecedor')
     return `É por ele que ${empresas.length === 1 ? `a ${nomeLegivel(empresas[0], true)}` : 'as suas empresas'} vai cadastrar os colaboradores e enviar a documentação para as obras da Emais.`;
@@ -437,10 +427,8 @@ function motivoDoPerfil(perfil: string, empresas: string[]): string {
   return 'É por ele que você vai conferir a documentação dos terceiros e liberar os colaboradores para as obras.';
 }
 
-// Link que vai no e-mail e como ele aparece no histórico de envios (sem o código).
-const LINK_OCULTO = `${PORTAL}acesso?c=[código do convite]`;
-
-// Convites na fila. O código é gerado agora; se o n8n buscar de novo (erro ou queda), sai um código novo.
+// Convites na fila. O e-mail não leva link de entrada: traz o passo a passo para a pessoa entrar pelo endereço do
+// portal, em "Primeiro acesso ou esqueci a senha", com o código que chega só no e-mail dela.
 async function convitesDeAcesso(cfg: Awaited<ReturnType<typeof parametros>>): Promise<ItemLiberacao[]> {
   const limite = new Date(Date.now() - 30 * 60000).toISOString();
   const { data, error } = await supabase
@@ -458,13 +446,12 @@ async function convitesDeAcesso(cfg: Awaited<ReturnType<typeof parametros>>): Pr
     supabase.from('usuarios').select('id, nome, email, perfil, ativo').in('id', ids),
     supabase.from('usuarios_empresas').select('usuario_id, empresa_id, empresas(razao_social)').in('usuario_id', convites.map((c) => c.usuario_id as string)),
     supabase.from('modelos_email').select('tipo, assunto, corpo, ativo').in('tipo', ['convite_acesso', 'nova_senha_acesso']),
-    supabase.from('parametros').select('chave, valor').in('chave', ['convite_validade_dias', 'cobranca_setor', 'cobranca_contato']),
+    supabase.from('parametros').select('chave, valor').in('chave', ['cobranca_setor', 'cobranca_contato']),
   ]);
   if (e1 || e2 || e3 || e4) throw e1 ?? e2 ?? e3 ?? e4;
   const usuario = new Map((us ?? []).map((u) => [u.id as string, u]));
   const modelo = new Map((ms ?? []).map((m) => [m.tipo as string, m]));
   const param = new Map((ps ?? []).map((x) => [x.chave as string, ((x.valor as string) ?? '').trim()]));
-  const dias = Math.max(1, Number(param.get('convite_validade_dias')) || 7);
   const empresasDe = new Map<string, { ids: string[]; nomes: string[] }>();
   (ue ?? []).forEach((x) => {
     const atual = empresasDe.get(x.usuario_id as string) ?? { ids: [], nomes: [] };
@@ -484,11 +471,9 @@ async function convitesDeAcesso(cfg: Awaited<ReturnType<typeof parametros>>): Pr
       await supabase.from('convites_acesso').update({ situacao_envio: 'erro', envio_erro: motivo }).eq('id', c.id);
       continue;
     }
-    const codigo = codigoAleatorio();
-    const expira = new Date(Date.now() + dias * 86400000).toISOString();
     const { error: e5 } = await supabase
       .from('convites_acesso')
-      .update({ situacao_envio: 'enviando', envio_iniciado_em: new Date().toISOString(), token_hash: await resumoHash(codigo), expira_em: expira, para: u.email })
+      .update({ situacao_envio: 'enviando', envio_iniciado_em: new Date().toISOString(), token_hash: null, expira_em: null, para: u.email })
       .eq('id', c.id);
     if (e5) throw e5;
 
@@ -503,16 +488,14 @@ async function convitesDeAcesso(cfg: Awaited<ReturnType<typeof parametros>>): Pr
       '{nome}': nome,
       '{primeiro_nome}': saudacao,
       '{motivo}': motivoDoPerfil(u.perfil as string, empresasDe.get(u.id as string)?.nomes ?? []),
-      '{link}': `${PORTAL}acesso?c=${codigo}`,
-      '{validade}': dias === 1 ? '1 dia' : `${dias} dias`,
       '{email}': u.email as string,
       '{endereco_portal}': PORTAL,
       '{assinatura}': assinatura,
     };
     const trocar = (t: string) => t.replace(/\{[a-z_]+\}/g, (x) => (x in valores ? valores[x] : x));
     let corpo = trocar(m.corpo as string).split('\n').map((l) => l.replace(/\s+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    // O link não pode faltar, mesmo que tenham tirado o campo do texto.
-    if (!corpo.includes(valores['{link}'])) corpo += `\n\n${valores['{link}']}`;
+    // O endereço do portal não pode faltar, mesmo que tenham tirado o campo do texto.
+    if (!corpo.includes(PORTAL)) corpo += `\n\nPortal: ${PORTAL}`;
     const assunto = trocar(m.assunto as string).replace(/\s+/g, ' ').trim();
     const original = u.email as string;
     itens.push({
@@ -682,7 +665,7 @@ async function registrarConvite(item: ItemLiberacao, situacao: 'enviada' | 'erro
     para: item.para,
     para_original: item.para_original,
     assunto: item.assunto,
-    corpo: item.corpo.replace(/https:\/\/\S+\/acesso\?c=[A-Za-z0-9_-]+/g, LINK_OCULTO),
+    corpo: item.corpo,
     situacao,
     erro: situacao === 'erro' ? (erro ?? 'Erro no envio') : null,
     teste: item.teste,

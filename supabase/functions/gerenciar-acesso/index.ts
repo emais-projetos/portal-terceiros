@@ -1,13 +1,13 @@
-// Cria acessos ao portal, coloca o convite na fila do envio automático e gera o link de primeiro acesso
-// (ou de nova senha) para quem preferir mandar pelo Outlook. O administrativo chama; o Suprimentos só cria o acesso
+// Cria acessos ao portal e coloca o convite na fila do envio automático. Nenhum link de entrada sai daqui: a pessoa
+// entra pelo endereço do portal, em "Primeiro acesso ou esqueci a senha", com o código que chega só no e-mail dela
+// (função enviar-codigo). O administrativo chama; o Suprimentos só cria o acesso
 // do fornecedor novo que ele cadastrou para a homologação (o convite da homologação sai pelo banco).
 // Nenhum e-mail sai daqui: o convite fica em convites_acesso e o n8n envia (função cobrancas-automaticas).
 //
 // Ações:
-//   { acao: 'criar', nome, email, perfil: 'fornecedor'|'tst'|'engenharia'|'suprimentos'|'admin', empresas?: uuid[], obras?: uuid[], enviar?: boolean, destino }
-//   { acao: 'enviar', usuario_id, destino }   convite pelo envio automático
-//   { acao: 'link', usuario_id, destino }     link para mandar à mão
-//   { acao: 'editar', usuario_id, nome, email, empresas?: uuid[], obras?: uuid[], destino }
+//   { acao: 'criar', nome, email, perfil: 'fornecedor'|'tst'|'engenharia'|'suprimentos'|'admin', empresas?: uuid[], obras?: uuid[], enviar?: boolean }
+//   { acao: 'enviar', usuario_id }   convite (passo a passo do primeiro acesso) pelo envio automático
+//   { acao: 'editar', usuario_id, nome, email, empresas?: uuid[], obras?: uuid[] }
 //   { acao: 'email_fornecedor', empresa_id, email }  troca o login do fornecedor (administrativo e Suprimentos)
 //   { acao: 'ativo', usuario_id, ativo }    desativa ou reativa o acesso
 // O Suprimentos usa todas as ações, mas só com acessos de fornecedor (um acesso pode ter várias empresas).
@@ -18,13 +18,6 @@ const cabecalhos = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-
-// Endereços aceitos para o retorno do link. O Supabase também confere a lista de Redirect URLs.
-const DESTINOS_ACEITOS = [
-  'https://emais-projetos.github.io/portal-terceiros/',
-  'http://localhost:5173/portal-terceiros/',
-  'http://localhost:4173/portal-terceiros/',
-];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -89,7 +82,7 @@ Deno.serve(async (req) => {
   if (chamador.perfil === 'suprimentos') {
     if (corpo.acao === 'criar') {
       if (corpo.perfil !== 'fornecedor') return erro(403, 'O Suprimentos só cria acesso de fornecedor');
-    } else if (['editar', 'enviar', 'link', 'ativo'].includes(String(corpo.acao))) {
+    } else if (['editar', 'enviar', 'ativo'].includes(String(corpo.acao))) {
       const alvo = String(corpo.usuario_id ?? '');
       if (!UUID.test(alvo)) return erro(400, 'Acesso inválido');
       const { data: u } = await servico.from('usuarios').select('perfil').eq('id', alvo).maybeSingle();
@@ -102,12 +95,7 @@ Deno.serve(async (req) => {
   // Desativar ou reativar o acesso.
   if (corpo.acao === 'ativo') return mudarAtivo(servico, chamador.id, corpo);
 
-  const destinoBase = String(corpo.destino ?? '');
-  if (!DESTINOS_ACEITOS.includes(destinoBase)) return erro(400, 'Endereço de retorno não autorizado');
-  const redirectTo = `${destinoBase}nova-senha`;
-
-  if (corpo.acao === 'criar') return criar(servico, chamador.id, corpo, redirectTo);
-  if (corpo.acao === 'link') return gerarLink(servico, chamador.id, corpo, redirectTo);
+  if (corpo.acao === 'criar') return criar(servico, chamador.id, corpo);
   if (corpo.acao === 'enviar') return enviarConvite(servico, chamador.id, corpo);
   if (corpo.acao === 'editar') return editar(servico, chamador.id, corpo);
   return erro(400, 'Ação desconhecida');
@@ -116,7 +104,7 @@ Deno.serve(async (req) => {
 // deno-lint-ignore no-explicit-any
 type Cliente = any;
 
-async function criar(servico: Cliente, adminId: string, corpo: Record<string, unknown>, redirectTo: string) {
+async function criar(servico: Cliente, adminId: string, corpo: Record<string, unknown>) {
   const nome = String(corpo.nome ?? '').trim();
   const email = String(corpo.email ?? '').trim().toLowerCase();
   const perfil = String(corpo.perfil ?? '');
@@ -148,16 +136,12 @@ async function criar(servico: Cliente, adminId: string, corpo: Record<string, un
     }
   }
 
-  // Cria o login sem senha e gera o link de primeiro acesso, sem enviar e-mail.
-  const { data: convite, error: erroConvite } = await servico.auth.admin.generateLink({
-    type: 'invite',
-    email,
-    options: { redirectTo, data: { nome } },
-  });
-  if (erroConvite || !convite?.user) {
-    return erro(400, `Não foi possível criar o login: ${erroConvite?.message ?? 'erro desconhecido'}`);
+  // Cria o login sem senha e sem link de entrada. A senha é criada pela própria pessoa, com o código do e-mail.
+  const { data: conta, error: erroConta } = await servico.auth.admin.createUser({ email, email_confirm: false, user_metadata: { nome } });
+  if (erroConta || !conta?.user) {
+    return erro(400, `Não foi possível criar o login: ${erroConta?.message ?? 'erro desconhecido'}`);
   }
-  const usuarioId = convite.user.id;
+  const usuarioId = conta.user.id;
 
   const desfazer = async (mensagem: string) => {
     await servico.auth.admin.deleteUser(usuarioId);
@@ -200,12 +184,12 @@ async function criar(servico: Cliente, adminId: string, corpo: Record<string, un
   let fila: { id: string } | null = null;
   if (corpo.enviar === true) {
     const r = await enfileirar(servico, adminId, { id: usuarioId, email }, 'primeiro_acesso');
-    if ('erro' in r) return resposta(200, { usuario_id: usuarioId, nome, email, perfil, link: convite.properties.action_link, primeiro_acesso: true, convite_erro: r.erro });
+    if ('erro' in r) return resposta(200, { usuario_id: usuarioId, nome, email, perfil, primeiro_acesso: true, convite_erro: r.erro });
     fila = r;
   }
 
   return resposta(200, {
-    usuario_id: usuarioId, nome, email, perfil, link: convite.properties.action_link, primeiro_acesso: true, convite_id: fila?.id ?? null,
+    usuario_id: usuarioId, nome, email, perfil, primeiro_acesso: true, convite_id: fila?.id ?? null,
   });
 }
 
@@ -213,7 +197,7 @@ async function criar(servico: Cliente, adminId: string, corpo: Record<string, un
 async function enfileirar(servico: Cliente, adminId: string, usuario: { id: string; email: string }, tipo: 'primeiro_acesso' | 'nova_senha') {
   const modelo = tipo === 'primeiro_acesso' ? 'convite_acesso' : 'nova_senha_acesso';
   const { data: m } = await servico.from('modelos_email').select('ativo').eq('tipo', modelo).maybeSingle();
-  if (!m?.ativo) return { erro: 'O envio automático deste e-mail está desligado em Acessos > E-mails. Use "Gerar link" e mande pelo Outlook.' };
+  if (!m?.ativo) return { erro: 'O envio automático deste e-mail está desligado em Acessos > E-mails. A pessoa pode entrar pela tela do portal, em Primeiro acesso ou esqueci a senha.' };
 
   const agora = new Date().toISOString();
   await servico.from('convites_acesso').update({ situacao_envio: 'cancelado', substituido_em: agora })
@@ -243,46 +227,6 @@ async function enviarConvite(servico: Cliente, adminId: string, corpo: Record<st
   const r = await enfileirar(servico, adminId, usuario, tipo);
   if ('erro' in r) return erro(400, r.erro as string);
   return resposta(200, { usuario_id: usuarioId, nome: usuario.nome, email: usuario.email, convite: r });
-}
-
-async function gerarLink(servico: Cliente, adminId: string, corpo: Record<string, unknown>, redirectTo: string) {
-  const usuarioId = String(corpo.usuario_id ?? '');
-  if (!UUID.test(usuarioId)) return erro(400, 'Acesso inválido');
-
-  const { data: usuario } = await servico.from('usuarios').select('id, nome, email, perfil, ativo').eq('id', usuarioId).maybeSingle();
-  if (!usuario) return erro(404, 'Acesso não encontrado');
-  if (!usuario.ativo) return erro(400, 'Este acesso está desativado. Reative antes de gerar o link.');
-
-  const { data: login } = await servico.auth.admin.getUserById(usuarioId);
-  const nuncaEntrou = !login?.user?.last_sign_in_at;
-
-  // Quem nunca entrou recebe de novo o convite; quem já entrou recebe o link de nova senha.
-  let resultado = nuncaEntrou
-    ? await servico.auth.admin.generateLink({ type: 'invite', email: usuario.email, options: { redirectTo } })
-    : await servico.auth.admin.generateLink({ type: 'recovery', email: usuario.email, options: { redirectTo } });
-  if (resultado.error && nuncaEntrou) {
-    resultado = await servico.auth.admin.generateLink({ type: 'recovery', email: usuario.email, options: { redirectTo } });
-  }
-  if (resultado.error || !resultado.data?.properties?.action_link) {
-    return erro(400, `Não foi possível gerar o link: ${resultado.error?.message ?? 'erro desconhecido'}`);
-  }
-
-  await servico.from('eventos').insert({
-    tabela: 'usuarios',
-    registro_id: usuarioId,
-    acao: 'link_gerado',
-    detalhe: { tipo: nuncaEntrou ? 'primeiro_acesso' : 'nova_senha' },
-    usuario_id: adminId,
-  });
-
-  return resposta(200, {
-    usuario_id: usuarioId,
-    nome: usuario.nome,
-    email: usuario.email,
-    perfil: usuario.perfil,
-    link: resultado.data.properties.action_link,
-    primeiro_acesso: nuncaEntrou,
-  });
 }
 
 // Corrige nome e e-mail do acesso e troca as empresas (fornecedor) ou as obras (TST e engenharia).

@@ -3,7 +3,7 @@
 //
 //   node supabase/testes/testar_producao.mjs
 //
-// Confere: criação de conta fechada, tabelas e funções sem login, pasta de arquivos, link de convite,
+// Confere: criação de conta fechada, tabelas e funções sem login, pasta de arquivos, link de convite desativado,
 // funções do n8n e de acessos, e se o site publicado não carrega nenhuma chave secreta.
 import { readFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -259,25 +259,21 @@ for (const [nome, args] of Object.entries(FUNCOES)) {
 }
 
 // ------------------------------------------------------------------------------------------
-// 5. Link de convite: código inventado não vale, não gasta nada e não devolve link.
+// 5. Link de convite antigo: desativado. Qualquer pedido é recusado e nada volta com link ou token.
 // ------------------------------------------------------------------------------------------
 {
   const fn = '/functions/v1/resgatar-convite';
   for (const [rotulo, corpo] of [
     ['código inventado', { acao: 'ver', codigo: codigoAleatorio() }],
     ['código inventado ao usar', { acao: 'usar', codigo: codigoAleatorio(), destino: SITE }],
-    ['código curto', { acao: 'usar', codigo: 'abc', destino: SITE }],
-    ['código com caracteres estranhos', { acao: 'ver', codigo: "' or 1=1 --" + 'x'.repeat(30) }],
     ['retorno para outro site', { acao: 'usar', codigo: codigoAleatorio(), destino: 'https://site-falso.example/' }],
   ]) {
     const r = await chamar(fn, { metodo: 'POST', corpo });
-    ok(r.status === 200 && r.json?.situacao === 'invalido', 'Convite', `${rotulo}: esperado "invalido", veio ${r.status} ${r.texto.slice(0, 120)}`);
-    ok(!/link|action_link|token/i.test(JSON.stringify(r.json ?? {}).replace(/"situacao"/, '')), 'Convite', `${rotulo}: a resposta trouxe link ou token`);
+    ok(r.status === 410, 'Convite', `${rotulo}: esperado 410 (desativado), veio ${r.status} ${r.texto.slice(0, 120)}`);
+    ok(!/action_link|token|https?:\/\//i.test(r.texto), 'Convite', `${rotulo}: a resposta trouxe link ou token`);
   }
   const get = await chamar(fn);
   ok(get.status !== 200, 'Convite', `GET respondeu 200 (esperado recusar)`);
-  const lixo = await chamar(fn, { metodo: 'POST', corpo: 'não é json' });
-  ok(lixo.status === 400 || lixo.status === 401, 'Convite', `pedido malformado respondeu ${lixo.status}`);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -314,6 +310,7 @@ for (const [nome, args] of Object.entries(FUNCOES)) {
     for (const corpo of [
       { acao: 'criar', nome: 'Teste Seguranca', email: 'teste-seguranca@example.com', perfil: 'admin', destino: SITE },
       { acao: 'enviar', usuario_id: randomUUID() },
+      { acao: 'link', usuario_id: randomUUID() },
     ]) {
       const r = await chamar(acessos, { metodo: 'POST', corpo, cabecalhos: cab });
       ok(r.status === 401 || r.status === 403, 'Acessos', `${corpo.acao} ${rotulo}: respondeu ${r.status}`);

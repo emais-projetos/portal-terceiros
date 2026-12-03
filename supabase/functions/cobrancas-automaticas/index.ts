@@ -948,14 +948,6 @@ async function avisosDeLiberacao(cfg) {
   return itens;
 }
 var PORTAL = "https://emais-projetos.github.io/portal-terceiros/";
-async function resumoHash(texto) {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto)));
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-function codigoAleatorio() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 function motivoDoPerfil(perfil, empresas) {
   if (perfil === "fornecedor")
     return `\xC9 por ele que ${empresas.length === 1 ? `a ${nomeLegivel(empresas[0], true)}` : "as suas empresas"} vai cadastrar os colaboradores e enviar a documenta\xE7\xE3o para as obras da Emais.`;
@@ -964,7 +956,6 @@ function motivoDoPerfil(perfil, empresas) {
     return "\xC9 por ele que voc\xEA vai acompanhar, nas suas obras, a integra\xE7\xE3o dos terceiros, a situa\xE7\xE3o dos documentos e a medi\xE7\xE3o de cada empresa, com quem est\xE1 liberado para pagamento.";
   return "\xC9 por ele que voc\xEA vai conferir a documenta\xE7\xE3o dos terceiros e liberar os colaboradores para as obras.";
 }
-var LINK_OCULTO = `${PORTAL}acesso?c=[c\xF3digo do convite]`;
 async function convitesDeAcesso(cfg) {
   const limite = new Date(Date.now() - 30 * 6e4).toISOString();
   const { data: data2, error } = await supabase.from("convites_acesso").select("id, usuario_id, tipo, pedido_por").or(`situacao_envio.eq.aguardando,and(situacao_envio.eq.enviando,envio_iniciado_em.lt."${limite}")`).order("pedido_em").limit(25);
@@ -976,13 +967,12 @@ async function convitesDeAcesso(cfg) {
     supabase.from("usuarios").select("id, nome, email, perfil, ativo").in("id", ids),
     supabase.from("usuarios_empresas").select("usuario_id, empresa_id, empresas(razao_social)").in("usuario_id", convites.map((c) => c.usuario_id)),
     supabase.from("modelos_email").select("tipo, assunto, corpo, ativo").in("tipo", ["convite_acesso", "nova_senha_acesso"]),
-    supabase.from("parametros").select("chave, valor").in("chave", ["convite_validade_dias", "cobranca_setor", "cobranca_contato"])
+    supabase.from("parametros").select("chave, valor").in("chave", ["cobranca_setor", "cobranca_contato"])
   ]);
   if (e1 || e2 || e3 || e4) throw e1 ?? e2 ?? e3 ?? e4;
   const usuario = new Map((us ?? []).map((u) => [u.id, u]));
   const modelo = new Map((ms ?? []).map((m) => [m.tipo, m]));
   const param = new Map((ps ?? []).map((x) => [x.chave, (x.valor ?? "").trim()]));
-  const dias = Math.max(1, Number(param.get("convite_validade_dias")) || 7);
   const empresasDe = /* @__PURE__ */ new Map();
   (ue ?? []).forEach((x) => {
     const atual = empresasDe.get(x.usuario_id) ?? { ids: [], nomes: [] };
@@ -1001,9 +991,7 @@ async function convitesDeAcesso(cfg) {
       await supabase.from("convites_acesso").update({ situacao_envio: "erro", envio_erro: motivo }).eq("id", c.id);
       continue;
     }
-    const codigo = codigoAleatorio();
-    const expira = new Date(Date.now() + dias * 864e5).toISOString();
-    const { error: e5 } = await supabase.from("convites_acesso").update({ situacao_envio: "enviando", envio_iniciado_em: (/* @__PURE__ */ new Date()).toISOString(), token_hash: await resumoHash(codigo), expira_em: expira, para: u.email }).eq("id", c.id);
+    const { error: e5 } = await supabase.from("convites_acesso").update({ situacao_envio: "enviando", envio_iniciado_em: (/* @__PURE__ */ new Date()).toISOString(), token_hash: null, expira_em: null, para: u.email }).eq("id", c.id);
     if (e5) throw e5;
     const quem = c.pedido_por ? usuario.get(c.pedido_por)?.nome : void 0;
     const assinatura = [quem?.trim(), `${param.get("cobranca_setor") || "Gente e Gest\xE3o"} | Grupo Emais`, param.get("cobranca_contato")].filter(Boolean).join("\n");
@@ -1013,17 +1001,15 @@ async function convitesDeAcesso(cfg) {
       "{nome}": nome,
       "{primeiro_nome}": saudacao,
       "{motivo}": motivoDoPerfil(u.perfil, empresasDe.get(u.id)?.nomes ?? []),
-      "{link}": `${PORTAL}acesso?c=${codigo}`,
-      "{validade}": dias === 1 ? "1 dia" : `${dias} dias`,
       "{email}": u.email,
       "{endereco_portal}": PORTAL,
       "{assinatura}": assinatura
     };
     const trocar = (t) => t.replace(/\{[a-z_]+\}/g, (x) => x in valores ? valores[x] : x);
     let corpo = trocar(m.corpo).split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-    if (!corpo.includes(valores["{link}"])) corpo += `
+    if (!corpo.includes(PORTAL)) corpo += `
 
-${valores["{link}"]}`;
+Portal: ${PORTAL}`;
     const assunto = trocar(m.assunto).replace(/\s+/g, " ").trim();
     const original = u.email;
     itens.push({
@@ -1159,7 +1145,7 @@ async function registrarConvite(item, situacao, erro) {
     para: item.para,
     para_original: item.para_original,
     assunto: item.assunto,
-    corpo: item.corpo.replace(/https:\/\/\S+\/acesso\?c=[A-Za-z0-9_-]+/g, LINK_OCULTO),
+    corpo: item.corpo,
     situacao,
     erro: situacao === "erro" ? erro ?? "Erro no envio" : null,
     teste: item.teste
