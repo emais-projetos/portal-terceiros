@@ -1269,7 +1269,7 @@ select teste.igual('Acesso sem link: nenhum convite com código de entrada', $q$
 select teste.igual('Acesso sem link: sem o parâmetro da validade do link', $q$select 1 from parametros where chave = 'convite_validade_dias'$q$, 0);
 -- E-mails: o Suprimentos só vê e edita os da homologação
 select teste.entrar(:S1);
-select teste.igual('E-mails: Suprimentos vê os da homologação', $q$select 1 from modelos_email$q$, 5);
+select teste.igual('E-mails: Suprimentos vê os da homologação e da avaliação', $q$select 1 from modelos_email$q$, 9);
 select teste.igual('E-mails: Suprimentos não vê cobrança nem portal liberado', $q$select 1 from modelos_email where tipo in ('lembrete_medicao', 'portal_liberado')$q$, 0);
 select teste.contar(), case when teste.linhas($q$update modelos_email set assunto = 'x' where tipo = 'lembrete_medicao'$q$) > 0 then teste.falha('E-mails: Suprimentos não edita cobrança', 'editou') end;
 select teste.sair();
@@ -1732,6 +1732,138 @@ select teste.igual('Obra encerrada some do fornecedor', $q$select 1 from painel_
 select teste.bloqueado('Obra encerrada', $q$select pedir_obra('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', null, null)$q$);
 select teste.entrar(:T1);
 select teste.igual('Obra encerrada some do TST', $q$select 1 from painel_obras()$q$, 0);
+select teste.sair();
+
+-- ============================================================================================
+-- Avaliação mensal de fornecedores: Suprimentos dono do formulário, engenharia e TST nas suas obras, fornecedor vê o seu.
+-- ============================================================================================
+\set FA '''c0000000-0000-0000-0000-0000000000a1'''
+\set SA '''d0000000-0000-0000-0000-0000000000a1'''
+\set OA '''10000000-0000-0000-0000-0000000000a1'''
+\set EA '''20000000-0000-0000-0000-0000000000a1'''
+\set EB '''20000000-0000-0000-0000-0000000000a2'''
+select teste.sair();
+insert into auth.users (id, email, last_sign_in_at) values (:FA, 'forn-aval@teste', now()), (:SA, 'sup-aval@teste', now());
+insert into usuarios (id, nome, email, perfil, ativo) values (:FA, 'Fornecedor Aval', 'forn-aval@teste', 'fornecedor', true), (:SA, 'Suprimentos Aval', 'sup-aval@teste', 'suprimentos', true);
+insert into obras (id, nome) values (:OA, 'OBRA AVALIACAO');
+insert into empresas (id, razao_social, cnpj, portal_liberado_em) values (:EA, 'EMPRESA AVAL A', '33333333000133', now()), (:EB, 'EMPRESA AVAL B', '44444444000144', now());
+insert into usuarios_empresas values (:FA, :EA);
+insert into tst_obras values (:G1, :OA), (:T1, :OA);
+insert into empresas_obras (empresa_id, obra_id, numero_contrato) values (:EA, :OA, 'CT-A'), (:EB, :OA, 'CT-B');
+insert into colaboradores (id, empresa_id, nome, cpf) values
+  ('40000000-0000-0000-0000-0000000000a1', :EA, 'COLAB AVAL A', '39053344705'), ('40000000-0000-0000-0000-0000000000a2', :EB, 'COLAB AVAL B', '52998224725');
+insert into alocacoes (id, colaborador_id, obra_id) values
+  ('50000000-0000-0000-0000-0000000000a1', '40000000-0000-0000-0000-0000000000a1', :OA), ('50000000-0000-0000-0000-0000000000a2', '40000000-0000-0000-0000-0000000000a2', :OA);
+update alocacoes set status = 'liberado', validado_tst_em = now() - interval '60 days' where id in ('50000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000a2');
+
+-- Configuração e ativação: só o Suprimentos.
+select teste.entrar(:G1);
+select teste.bloqueado('Avaliação: engenharia não ativa', $q$select ativar_avaliacao(true, (date_trunc('month', current_date) - interval '1 month')::date)$q$);
+select teste.bloqueado('Avaliação: engenharia não vê a configuração', $q$select avaliacao_config()$q$);
+select teste.bloqueado('Avaliação: engenharia não edita o formulário', $q$select salvar_config_avaliacao((select dados from aval_config_versoes where versao = 1))$q$);
+select teste.entrar(:FA);
+select teste.bloqueado('Avaliação: fornecedor não ativa', $q$select ativar_avaliacao(true, (date_trunc('month', current_date) - interval '1 month')::date)$q$);
+select teste.bloqueado('Avaliação: fornecedor não publica', $q$select publicar_config_avaliacao('mudança de teste')$q$);
+select teste.igual('Avaliação: fornecedor não lê as tabelas', $q$select 1 from aval_config_versoes union all select 1 from aval_situacao$q$, 0);
+select teste.entrar(:A);
+select teste.permitido('Avaliação: administrativo vê a configuração', $q$select avaliacao_config()$q$);
+select teste.bloqueado('Avaliação: administrativo não edita o formulário (é do Suprimentos)', $q$select salvar_config_avaliacao((select dados from aval_config_versoes where versao = 1))$q$);
+select teste.entrar(:SA);
+select teste.bloqueado('Avaliação: pesos que não somam 100', $q$select salvar_config_avaliacao(jsonb_set((select dados from aval_config_versoes where versao = 1), '{blocos,0,peso}', '40'))$q$);
+select teste.bloqueado('Avaliação: escala com outra nota', $q$select salvar_config_avaliacao(jsonb_set((select dados from aval_config_versoes where versao = 1), '{escala,0,valor}', '9'))$q$);
+select teste.bloqueado('Avaliação: calendário fora de ordem', $q$select salvar_config_avaliacao(jsonb_set((select dados from aval_config_versoes where versao = 1), '{calendario,prazo_dia}', '3'))$q$);
+select teste.bloqueado('Avaliação: publicar sem mudança', $q$select publicar_config_avaliacao('sem mudança nenhuma')$q$);
+select salvar_config_avaliacao(jsonb_set((select dados from aval_config_versoes where versao = 1), '{blocos,0,perguntas,0,texto}', '"Serviços executados conforme o cronograma da obra."'));
+select publicar_config_avaliacao('Texto da primeira pergunta');
+select teste.igual('Avaliação: versão publicada antes da ativação vale desde já', $q$select 1 from aval_config_versoes where versao = 2 and vale_desde = '2000-01-01'$q$, 1);
+select teste.bloqueado('Avaliação: primeiro mês muito antigo', $q$select ativar_avaliacao(true, (date_trunc('month', current_date) - interval '3 month')::date)$q$);
+select ativar_avaliacao(true, (date_trunc('month', current_date) - interval '1 month')::date);
+select teste.sair();
+\set MA '(date_trunc(''month'', current_date) - interval ''1 month'')::date'
+select teste.igual('Avaliação: mês aberto na ativação', format($q$select 1 from aval_ciclos where competencia = %s and versao = 2$q$, :'MA'), 1);
+select teste.igual('Avaliação: os dois fornecedores da obra entram', format($q$select 1 from aval_participantes where competencia = %s and obra_id = %L$q$, :'MA', :OA), 2);
+select teste.igual('Avaliação: bloco automático calculado', format($q$select 1 from aval_automatico where competencia = %s and obra_id = %L and indicadores ? 'documentos'$q$, :'MA', :OA), 2);
+-- Prazo aberto independentemente do dia em que o teste roda.
+update aval_ciclos set prazo = current_date + 5 where competencia = (date_trunc('month', current_date) - interval '1 month')::date;
+
+-- Engenharia e TST: só as suas obras e o seu bloco.
+select teste.entrar(:G1);
+select teste.igual('Avaliação: engenharia vê os dois fornecedores da obra', $q$select 1 from jsonb_array_elements(avaliacao_lista() -> 'itens') x where x ->> 'bloco' = 'execucao'$q$, 2);
+select teste.igual('Avaliação: engenharia não vê o bloco do TST', $q$select 1 from jsonb_array_elements(avaliacao_lista() -> 'itens') x where x ->> 'bloco' <> 'execucao'$q$, 0);
+select teste.igual('Avaliação: contador da engenharia', $q$select 1 from avaliacao_contador() c where (c ->> 'pendentes')::int = 2$q$, 1);
+select teste.permitido('Avaliação: engenharia abre o formulário', format($q$select avaliacao_formulario(%s, %L, %L, 'execucao')$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: engenharia não abre o bloco do TST', format($q$select avaliacao_formulario(%s, %L, %L, 'seguranca')$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: engenharia não responde bloco do TST', format($q$select salvar_avaliacao(%s, %L, %L, 'seguranca', '{}', '[]', null, false)$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: enviar com pergunta sem resposta', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{"e1":{"nota":10}}', '[]', null, true)$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: nota 4 sem comentário', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{"e1":{"nota":4},"e2":{"nota":10},"e3":{"nota":10},"e4":{"nota":10},"e5":{"nota":10},"e6":{"nota":10},"e7":{"nota":10},"e8":{"nota":10},"e9":{"na":true}}', '[]', null, true)$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: nota fora da escala', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{"e1":{"nota":9}}', '[]', null, false)$q$, :'MA', :EA, :OA));
+select salvar_avaliacao(:MA, :EA, :OA, 'execucao', '{"e1":{"nota":4,"comentario":"Atraso na rede da rua 3"},"e2":{"nota":10},"e3":{"nota":7},"e4":{"nota":10},"e5":{"nota":10},"e6":{"nota":10},"e7":{"nota":10},"e8":{"nota":10},"e9":{"na":true}}', '[]', null, true);
+select teste.sair();
+select teste.igual('Avaliação: nota do bloco sem o "não se aplica"', format($q$select 1 from aval_respostas where competencia = %s and empresa_id = %L and bloco = 'execucao' and situacao = 'enviada' and nota = 8.88$q$, :'MA', :EA), 1);
+select teste.entrar(:G1);
+select teste.permitido('Avaliação: contador do Suprimentos e do administrativo', $q$select avaliacao_contador()$q$);
+select teste.igual('Avaliação: engenharia não lê as tabelas', $q$select 1 from aval_respostas$q$, 0);
+select teste.entrar(:T2);
+select teste.igual('Avaliação: TST de outra obra não vê', $q$select 1 from jsonb_array_elements(avaliacao_lista() -> 'itens') x$q$, 0);
+select teste.bloqueado('Avaliação: TST de outra obra não responde', format($q$select salvar_avaliacao(%s, %L, %L, 'seguranca', '{}', '[]', null, false)$q$, :'MA', :EA, :OA));
+select teste.entrar(:T1);
+select teste.igual('Avaliação: TST vê o bloco de segurança da obra', $q$select 1 from jsonb_array_elements(avaliacao_lista() -> 'itens') x where x ->> 'bloco' = 'seguranca'$q$, 2);
+select teste.bloqueado('Avaliação: tolerância zero sem descrição', format($q$select salvar_avaliacao(%s, %L, %L, 'seguranca', '{"s1":{"nota":10},"s2":{"nota":10},"s3":{"nota":10},"s4":{"nota":10},"s5":{"nota":10},"s6":{"nota":10}}', '["t1"]', null, true)$q$, :'MA', :EB, :OA));
+select salvar_avaliacao(:MA, :EA, :OA, 'seguranca', '{"s1":{"nota":10},"s2":{"nota":7},"s3":{"nota":10},"s4":{"nota":10},"s5":{"na":true},"s6":{"na":true}}', '[]', null, true);
+select salvar_avaliacao(:MA, :EB, :OA, 'seguranca', '{"s1":{"nota":10},"s2":{"nota":10},"s3":{"nota":10},"s4":{"nota":10},"s5":{"nota":10},"s6":{"nota":10}}', '["t2"]', 'Colaborador trabalhando sem liberação no portal em 12/11', true);
+select teste.entrar(:SA);
+select teste.bloqueado('Avaliação: Suprimentos não responde o bloco da engenharia', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{}', '[]', null, false)$q$, :'MA', :EB, :OA));
+select salvar_avaliacao(:MA, :EA, null, 'comercial', '{"c1":{"nota":10},"c2":{"nota":10},"c3":{"nota":7}}', '[]', null, true);
+select teste.igual('Avaliação: bloco do Suprimentos é um por fornecedor', format($q$select 1 from aval_respostas where competencia = %s and bloco = 'comercial' and obra_id is null$q$, :'MA'), 1);
+select teste.igual('Avaliação: tolerância zero zera o bloco', format($q$select 1 from aval_respostas where competencia = %s and empresa_id = %L and bloco = 'seguranca' and nota = 0$q$, :'MA', :EB), 1);
+select teste.igual('Avaliação: painel com os dois fornecedores', $q$select 1 from jsonb_array_elements(avaliacao_painel() -> 'ranking') x$q$, 2);
+select teste.igual('Avaliação: pendências por área no painel', $q$select 1 from jsonb_array_elements(avaliacao_painel() -> 'pendencias') x where x ->> 'area' = 'engenharia' and (x ->> 'pendentes')::int = 1$q$, 1);
+select teste.permitido('Avaliação: histórico do fornecedor', format($q$select avaliacao_historico_fornecedor(%L)$q$, :EA));
+select teste.bloqueado('Avaliação: reabrir dentro do prazo', format($q$select reabrir_avaliacao(%s, %L, %L, 'execucao', 'motivo de teste')$q$, :'MA', :EB, :OA));
+select teste.entrar(:G1);
+select teste.bloqueado('Avaliação: engenharia não vê o painel', $q$select avaliacao_painel()$q$);
+select teste.bloqueado('Avaliação: engenharia não reabre', format($q$select reabrir_avaliacao(%s, %L, %L, 'execucao', 'motivo de teste')$q$, :'MA', :EB, :OA));
+select teste.entrar(:FA);
+select teste.bloqueado('Avaliação: fornecedor não vê o painel', $q$select avaliacao_painel()$q$);
+select teste.bloqueado('Avaliação: fornecedor não vê o histórico', format($q$select avaliacao_historico_fornecedor(%L)$q$, :EA));
+select teste.bloqueado('Avaliação: fornecedor não abre o formulário', format($q$select avaliacao_formulario(%s, %L, %L, 'execucao')$q$, :'MA', :EA, :OA));
+select teste.bloqueado('Avaliação: fornecedor não responde', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{}', '[]', null, false)$q$, :'MA', :EA, :OA));
+select teste.igual('Avaliação: fornecedor não vê o mês antes do prazo', $q$select 1 from jsonb_array_elements(avaliacao_meu_resultado() -> 'empresas') x$q$, 0);
+select teste.bloqueado('Avaliação: fornecedor não pede o mês aberto', format($q$select avaliacao_meu_resultado(%s)$q$, :'MA'));
+select teste.bloqueado('Avaliação: plano antes do prazo', format($q$select salvar_plano_acao(%L, %s, '[]', 'melhoria proposta', true)$q$, :EA, :'MA'));
+
+-- Depois do prazo: fornecedor vê só o seu, com os pontos a corrigir; engenharia não responde mais.
+select teste.sair();
+update aval_ciclos set prazo = current_date - 1 where competencia = (date_trunc('month', current_date) - interval '1 month')::date;
+select teste.entrar(:FA);
+select teste.permitido('Avaliação: contador do fornecedor', $q$select avaliacao_contador()$q$);
+select teste.igual('Avaliação: fornecedor vê só a própria empresa', $q$select 1 from jsonb_array_elements(avaliacao_meu_resultado() -> 'empresas') x$q$, 1);
+select teste.igual('Avaliação: ponto com nota 4 vira item do plano', $q$select 1 from jsonb_array_elements(avaliacao_meu_resultado() -> 'empresas' -> 0 -> 'pontos') x where x ->> 'nota' = '4'$q$, 1);
+select teste.igual('Avaliação: fornecedor não vê quem avaliou', $q$select 1 where avaliacao_meu_resultado()::text ilike '%Eng Um%' or avaliacao_meu_resultado()::text ilike '%Tst Um%'$q$, 0);
+select teste.bloqueado('Avaliação: plano de outra empresa', format($q$select salvar_plano_acao(%L, %s, '[]', 'melhoria proposta', true)$q$, :EB, :'MA'));
+select salvar_plano_acao(:EA, :MA, jsonb_build_array(jsonb_build_object('chave', 'execucao:e1:' || :OA, 'o_que', 'Reforço da equipe na rua 3', 'responsavel', 'Encarregado', 'prazo', current_date + 20)), null, true);
+select teste.bloqueado('Avaliação: fornecedor não confere o próprio plano', $q$select conferir_plano_acao((select id from aval_planos limit 1), true, null)$q$);
+select teste.bloqueado('Avaliação: plano enviado não muda', format($q$select salvar_plano_acao(%L, %s, '[]', 'outra melhoria', false)$q$, :EA, :'MA'));
+select teste.entrar(:G1);
+select teste.bloqueado('Avaliação: engenharia depois do prazo', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{"e1":{"nota":10}}', '[]', null, false)$q$, :'MA', :EB, :OA));
+select teste.entrar(:SA);
+select teste.bloqueado('Avaliação: devolver plano sem motivo', format($q$select conferir_plano_acao((select id from aval_planos where empresa_id = %L), false, null)$q$, :EA));
+select teste.igual('Avaliação: plano enviado nas notificações do Suprimentos', $q$select 1 from jsonb_array_elements(minhas_notificacoes()) x where x ->> 'tipo' = 'avaliacao_plano'$q$, 1);
+select conferir_plano_acao((select id from aval_planos where empresa_id = :EA), true, null);
+select teste.bloqueado('Avaliação: decisão de crítico para quem não é crítico', format($q$select decidir_fornecedor_critico(%L, %s, 'manter', 'justificativa de teste')$q$, :EA, :'MA'));
+select teste.igual('Avaliação: não respondida aparece para reabrir', $q$select 1 from jsonb_array_elements(avaliacao_painel() -> 'nao_respondidas') x where (x ->> 'pode_reabrir')::boolean$q$, 2);
+select reabrir_avaliacao(:MA, :EB, :OA, 'execucao', 'Engenheiro em férias no prazo');
+select teste.bloqueado('Avaliação: processar só pela rotina', $q$select processar_avaliacoes()$q$);
+select teste.entrar(:G1);
+select teste.permitido('Avaliação: engenharia responde depois da reabertura', format($q$select salvar_avaliacao(%s, %L, %L, 'execucao', '{"e1":{"nota":10}}', '[]', null, false)$q$, :'MA', :EB, :OA));
+select teste.sair();
+select processar_avaliacoes();
+select teste.igual('Avaliação: resultado vai por e-mail ao fornecedor', $q$select 1 from envios_fila where tipo = 'avaliacao_resultado' and empresa_id = '20000000-0000-0000-0000-0000000000a1'$q$, 1);
+select teste.igual('Avaliação: resultado sai uma vez só', $q$select 1 from aval_ciclos where resultado_enviado_em is not null$q$, 1);
+select teste.entrar(:SA);
+select ativar_avaliacao(false, null);
+select teste.igual('Avaliação: pausada', $q$select 1 from aval_situacao where not ativa and pausada_em is not null$q$, 1);
+select teste.bloqueado('Avaliação: reativar num mês já avaliado', format($q$select ativar_avaliacao(true, %s)$q$, :'MA'));
 select teste.sair();
 
 -- ============================================================================================

@@ -226,6 +226,22 @@ const FUNCOES = {
   medicoes_em_aberto_fornecedor: 'p_empresa uuid',
   pausar_atuacao_obra: 'p_empresa uuid, p_obras uuid[], p_inicio date, p_volta_prevista date, p_motivo text, p_dispensar uuid[]',
   reativar_atuacao_obra: 'p_pausa uuid, p_contrato uuid',
+  avaliacao_config: '',
+  salvar_config_avaliacao: 'p_dados jsonb',
+  publicar_config_avaliacao: 'p_observacao text',
+  ativar_avaliacao: 'p_ativa boolean, p_inicio date',
+  avaliacao_contador: '',
+  avaliacao_lista: 'p_competencia date',
+  avaliacao_formulario: 'p_competencia date, p_empresa uuid, p_obra uuid, p_bloco text',
+  salvar_avaliacao: 'p_competencia date, p_empresa uuid, p_obra uuid, p_bloco text, p_respostas jsonb, p_tolerancia jsonb, p_observacao text, p_enviar boolean',
+  avaliacao_painel: 'p_competencia date, p_obra uuid, p_tipo text',
+  avaliacao_historico_fornecedor: 'p_empresa uuid',
+  reabrir_avaliacao: 'p_competencia date, p_empresa uuid, p_obra uuid, p_bloco text, p_motivo text',
+  decidir_fornecedor_critico: 'p_empresa uuid, p_competencia date, p_decisao text, p_justificativa text',
+  avaliacao_meu_resultado: 'p_competencia date',
+  salvar_plano_acao: 'p_empresa uuid, p_competencia date, p_itens jsonb, p_melhorias text, p_enviar boolean',
+  conferir_plano_acao: 'p_plano uuid, p_aceitar boolean, p_motivo text',
+  processar_avaliacoes: '',
 };
 // Valores inofensivos: ids que não existem, datas antigas. Só serviriam para mostrar se a função roda sem login.
 function valor(tipo) {

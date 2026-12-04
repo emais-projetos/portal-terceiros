@@ -39,6 +39,18 @@ const dias = (v: number | null) => (v === null ? '-' : `${v.toLocaleString('pt-B
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '-');
 
 export function FunilHomologacao() {
+  return (
+    <Pagina
+      titulo="Funil da homologação"
+      apoio="Quantos estão em cada etapa, quanto tempo leva e o que mais volta. Tempos em dias úteis."
+    >
+      <FunilConteudo />
+    </Pagina>
+  );
+}
+
+// Conteúdo do funil, usado também na aba Homologação do Painel do Suprimentos.
+export function FunilConteudo() {
   const [lista, setLista] = useState<ItemFunil[] | null>(null);
   const [tiposF, setTiposF] = useState<TipoFornecedor[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -99,10 +111,7 @@ export function FunilHomologacao() {
   const homologados = (porEtapa.get('homologado')?.length ?? 0) + (porEtapa.get('liberado')?.length ?? 0);
 
   return (
-    <Pagina
-      titulo="Funil da homologação"
-      apoio="Quantos estão em cada etapa, quanto tempo leva e o que mais volta. Tempos em dias úteis."
-    >
+    <>
       {erro && <Mensagem tipo="erro" aoFechar={() => setErro(null)}>{erro}</Mensagem>}
 
       <div className="filtros">
@@ -268,6 +277,6 @@ export function FunilHomologacao() {
           </div>
         </>
       )}
-    </Pagina>
+    </>
   );
 }

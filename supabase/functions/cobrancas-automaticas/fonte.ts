@@ -243,6 +243,14 @@ async function liberacoes() {
   } catch (e) {
     console.error('Certidões vencidas da homologação:', (e as Error).message);
   }
+  // Avaliação mensal de fornecedores: abre o mês, lembra quem não respondeu, manda o resultado e cobra o plano de ação
+  // (os e-mails entram na fila genérica, que sai logo abaixo).
+  try {
+    const { error } = await supabase.rpc('processar_avaliacoes');
+    if (error) throw error;
+  } catch (e) {
+    console.error('Avaliação mensal de fornecedores:', (e as Error).message);
+  }
   if (cfg.pausada) return { ...base, itens: [] };
   const avisos = await avisosDeLiberacao(cfg);
   const convites = await convitesDeAcesso(cfg);

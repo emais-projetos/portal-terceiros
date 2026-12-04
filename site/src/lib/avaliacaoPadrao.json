@@ -1,0 +1,251 @@
+{
+ "blocos": [
+  {
+   "codigo": "execucao",
+   "nome": "Execução e qualidade",
+   "descricao": "Prazo, qualidade, retrabalho, limpeza, resíduos e desperdício",
+   "area": "engenharia",
+   "peso": 45,
+   "perguntas": [
+    {
+     "codigo": "e1",
+     "grupo": "Prazo e produtividade",
+     "texto": "Serviços executados conforme o cronograma mensal da obra.",
+     "ativa": true
+    },
+    {
+     "codigo": "e2",
+     "grupo": "Prazo e produtividade",
+     "texto": "Equipe e equipamentos dimensionados para a frente de serviço.",
+     "ativa": true
+    },
+    {
+     "codigo": "e3",
+     "grupo": "Qualidade",
+     "texto": "Serviços executados conforme os procedimentos internos e o projeto.",
+     "ativa": true
+    },
+    {
+     "codigo": "e4",
+     "grupo": "Qualidade",
+     "texto": "Serviços entregues sem retrabalho.",
+     "ativa": true
+    },
+    {
+     "codigo": "e5",
+     "grupo": "Qualidade",
+     "texto": "Material aplicado conforme as especificações do pedido e as normas técnicas.",
+     "ativa": true
+    },
+    {
+     "codigo": "e6",
+     "grupo": "Limpeza, organização e desperdício",
+     "texto": "Local limpo e organizado após a realização dos serviços.",
+     "ativa": true
+    },
+    {
+     "codigo": "e7",
+     "grupo": "Limpeza, organização e desperdício",
+     "texto": "Resíduos segregados conforme a orientação da engenharia.",
+     "ativa": true
+    },
+    {
+     "codigo": "e8",
+     "grupo": "Limpeza, organização e desperdício",
+     "texto": "Material e equipamentos desmobilizados após a execução dos serviços.",
+     "ativa": true
+    },
+    {
+     "codigo": "e9",
+     "grupo": "Limpeza, organização e desperdício",
+     "texto": "Uso consciente do material, sem quebra ou perda acima do previsto.",
+     "ativa": true
+    }
+   ]
+  },
+  {
+   "codigo": "seguranca",
+   "nome": "Segurança do trabalho",
+   "descricao": "EPI, normas no canteiro, treinamentos, alojamento e máquinas",
+   "area": "tst",
+   "peso": 30,
+   "perguntas": [
+    {
+     "codigo": "s1",
+     "grupo": "Equipe",
+     "texto": "EPIs e uniformes fornecidos e em boas condições de uso.",
+     "ativa": true
+    },
+    {
+     "codigo": "s2",
+     "grupo": "Equipe",
+     "texto": "Cumprimento das normas de segurança no canteiro de obras.",
+     "ativa": true
+    },
+    {
+     "codigo": "s3",
+     "grupo": "Equipe",
+     "texto": "Treinamentos e ordens de serviço de segurança aplicados à equipe.",
+     "ativa": true
+    },
+    {
+     "codigo": "s4",
+     "grupo": "Equipe",
+     "texto": "Participação da equipe no DDS e nas orientações de segurança.",
+     "ativa": true
+    },
+    {
+     "codigo": "s5",
+     "grupo": "Instalações e equipamentos",
+     "texto": "Alojamento em boas condições e correções atendidas no prazo.",
+     "ativa": true
+    },
+    {
+     "codigo": "s6",
+     "grupo": "Instalações e equipamentos",
+     "texto": "Máquinas e equipamentos em boas condições, com checklist em dia.",
+     "ativa": true
+    }
+   ]
+  },
+  {
+   "codigo": "documental",
+   "nome": "Gestão documental e trabalhista",
+   "descricao": "Calculado pelo portal, sem resposta manual",
+   "area": "automatico",
+   "peso": 15,
+   "indicadores": [
+    {
+     "codigo": "documentos",
+     "nome": "Colaboradores liberados sem documento pendente, devolvido ou vencido",
+     "ativo": true
+    },
+    {
+     "codigo": "mensal",
+     "nome": "Mensal trabalhista do mês anterior enviada no prazo",
+     "ativo": true
+    },
+    {
+     "codigo": "integracao",
+     "nome": "Colaboradores liberados com integração válida",
+     "ativo": true
+    }
+   ]
+  },
+  {
+   "codigo": "comercial",
+   "nome": "Relacionamento comercial",
+   "descricao": "Atendimento, contrato e faturamento",
+   "area": "suprimentos",
+   "peso": 10,
+   "perguntas": [
+    {
+     "codigo": "c1",
+     "grupo": "Contrato",
+     "texto": "Cumprimento das condições do pedido e do contrato (escopo, preço e prazo).",
+     "ativa": true
+    },
+    {
+     "codigo": "c2",
+     "grupo": "Atendimento",
+     "texto": "Atendimento e retorno às solicitações da Emais.",
+     "ativa": true
+    },
+    {
+     "codigo": "c3",
+     "grupo": "Faturamento",
+     "texto": "Faturamento e documentação fiscal corretos e no prazo.",
+     "ativa": true
+    }
+   ]
+  }
+ ],
+ "escala": [
+  {
+   "valor": 10,
+   "nome": "Atende plenamente",
+   "comentario": false
+  },
+  {
+   "valor": 7,
+   "nome": "Atende com ressalvas pontuais",
+   "comentario": false
+  },
+  {
+   "valor": 4,
+   "nome": "Não atende, com recorrência",
+   "comentario": true
+  },
+  {
+   "valor": 0,
+   "nome": "Falha crítica",
+   "comentario": true
+  }
+ ],
+ "faixas": [
+  {
+   "codigo": "A",
+   "nome": "Preferencial",
+   "minimo": 8.5,
+   "acao": "Prioridade em novas contratações.",
+   "exige_plano": false,
+   "critica": false
+  },
+  {
+   "codigo": "B",
+   "nome": "Aprovado",
+   "minimo": 7,
+   "acao": "Segue normalmente, com a devolutiva dos pontos fracos.",
+   "exige_plano": false,
+   "critica": false
+  },
+  {
+   "codigo": "C",
+   "nome": "Em atenção",
+   "minimo": 5,
+   "acao": "Plano de ação obrigatório.",
+   "exige_plano": true,
+   "critica": false
+  },
+  {
+   "codigo": "D",
+   "nome": "Crítico",
+   "minimo": 0,
+   "acao": "Advertência e plano de ação obrigatório. Meses seguidos nesta faixa: o Suprimentos decide sobre o bloqueio.",
+   "exige_plano": true,
+   "critica": true
+  }
+ ],
+ "tolerancia_zero": {
+  "bloco": "seguranca",
+  "itens": [
+   {
+    "codigo": "t1",
+    "texto": "Acidente grave ou fatal por falha do fornecedor"
+   },
+   {
+    "codigo": "t2",
+    "texto": "Trabalhador em campo sem registro ou sem liberação no portal"
+   },
+   {
+    "codigo": "t3",
+    "texto": "Alojamento em condição degradante"
+   }
+  ]
+ },
+ "calendario": {
+  "abre_dia": 1,
+  "lembrete_dia": 7,
+  "prazo_dia": 10,
+  "reabrir_dias": 5,
+  "media_meses": 3
+ },
+ "plano": {
+  "prazo_dias": 30,
+  "lembrete_dias_antes": 7,
+  "pontos_ate": 4
+ },
+ "critico": {
+  "meses_seguidos": 2
+ }
+}

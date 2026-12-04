@@ -40,6 +40,8 @@ const CLASSE_TIPO: Record<TipoNotificacao, string> = {
   volta_prevista: 'notif-pedido',
   medicao_conferir: 'notif-contrato',
   nc_avaliar: 'notif-sst',
+  avaliacao_plano: 'notif-contrato',
+  avaliacao_critico: 'notif-sst',
   ajuda: 'notif-ajuda',
 };
 
@@ -153,6 +155,12 @@ export function Notificacoes() {
         return <Link className="botao botao-pequeno" to={`/medicao?m=${n.ref}`}>Conferir</Link>;
       case 'volta_prevista':
         return n.empresa_id ? <Link className="botao botao-pequeno" to={linkFicha(perfil, n.empresa_id, 'obras')}>Ver obras</Link> : null;
+      case 'avaliacao_plano':
+        return perfil === 'fornecedor'
+          ? <Link className="botao botao-pequeno" to="/avaliacao">Abrir a avaliação</Link>
+          : <Link className="botao botao-pequeno" to="/painel-suprimentos">Conferir no Painel</Link>;
+      case 'avaliacao_critico':
+        return <Link className="botao botao-pequeno" to="/painel-suprimentos">Decidir no Painel</Link>;
       case 'aviso_liberacao':
         return <button type="button" className="botao botao-pequeno" onClick={() => setAvisar(n)}>Avisar</button>;
       case 'homologacao':

@@ -16,6 +16,7 @@ import { lerResumoCategorias, removerCategoria, salvarCategoria, type CategoriaR
 import { ModelosEmail } from '../admin/RegrasEmails';
 import { CORES_ETIQUETA, NOMES_COR, lerEtiquetas, removerEtiqueta, salvarEtiqueta, type CorEtiqueta, type Etiqueta } from '../../lib/etiquetas';
 import { SeloEtiqueta } from '../../componentes/Etiquetas';
+import { ConfigAvaliacao } from './ConfigAvaliacao';
 
 const ABAS = [
   ['formulario', 'Formulário da homologação'],
@@ -23,6 +24,7 @@ const ABAS = [
   ['categorias', 'Categorias de serviço'],
   ['etiquetas', 'Etiquetas'],
   ['emails', 'E-mails'],
+  ['avaliacao', 'Avaliação de fornecedores'],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
@@ -33,7 +35,7 @@ export function Configuracao() {
   return (
     <Pagina
       titulo="Configuração"
-      apoio="Formulário da homologação, tipos de fornecedor, categorias de serviço e e-mails."
+      apoio="Formulário da homologação, tipos de fornecedor, categorias de serviço, e-mails e avaliação de fornecedores."
       abas={
         <nav className="abas abas-botoes" aria-label="Configuração">
           {ABAS.map(([a, nome]) => (
@@ -44,7 +46,7 @@ export function Configuracao() {
         </nav>
       }
     >
-      {aba === 'emails' ? <ModelosEmail /> : aba === 'tipos' ? <TiposFornecedorConfig /> : aba === 'categorias' ? <CategoriasConfig /> : aba === 'etiquetas' ? <EtiquetasConfig /> : <FormularioHomologacao />}
+      {aba === 'avaliacao' ? <ConfigAvaliacao /> : aba === 'emails' ? <ModelosEmail /> : aba === 'tipos' ? <TiposFornecedorConfig /> : aba === 'categorias' ? <CategoriasConfig /> : aba === 'etiquetas' ? <EtiquetasConfig /> : <FormularioHomologacao />}
     </Pagina>
   );
 }

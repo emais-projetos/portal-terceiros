@@ -1,4 +1,3 @@
-import { FunilHomologacao } from './paginas/suprimentos/Funil';
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useSessao, type Perfil } from './lib/sessao';
@@ -34,6 +33,9 @@ import { Homologacoes } from './paginas/suprimentos/Homologacoes';
 import { Fornecedores } from './paginas/suprimentos/Fornecedores';
 import { Configuracao } from './paginas/suprimentos/Configuracao';
 import { VerComo } from './paginas/admin/VerComo';
+import { PainelSuprimentos } from './paginas/suprimentos/PainelSuprimentos';
+import { AvaliacaoFornecedores } from './paginas/avaliacao/AvaliacaoFornecedores';
+import { AvaliacaoMensal } from './paginas/fornecedor/AvaliacaoMensal';
 
 export function App() {
   const { recuperandoSenha, sessao } = useSessao();
@@ -54,7 +56,9 @@ export function App() {
       <Route path="/" element={<ComLogin><Inicio /></ComLogin>} />
       <Route path="/painel-obra" element={<SoPerfil perfil={['admin', 'tst', 'engenharia', 'suprimentos']}><PainelObra /></SoPerfil>} />
       <Route path="/homologacao" element={<SoPerfil perfil={['suprimentos', 'fornecedor']}><HomologacaoPorPerfil /></SoPerfil>} />
-      <Route path="/homologacao/funil" element={<SoPerfil perfil="suprimentos"><FunilHomologacao /></SoPerfil>} />
+      <Route path="/homologacao/funil" element={<Navigate to="/painel-suprimentos?aba=funil" replace />} />
+      <Route path="/painel-suprimentos" element={<SoPerfil perfil={['suprimentos', 'admin']}><PainelSuprimentos /></SoPerfil>} />
+      <Route path="/avaliacao" element={<SoPerfil perfil={['engenharia', 'tst', 'suprimentos', 'fornecedor']}><AvaliacaoPorPerfil /></SoPerfil>} />
       <Route path="/notificacoes" element={<ComLogin><Notificacoes /></ComLogin>} />
       <Route path="/fornecedores" element={<SoPerfil perfil={['suprimentos', 'admin']}><Fornecedores /></SoPerfil>} />
       <Route path="/configuracao" element={<SoPerfil perfil="suprimentos"><Configuracao /></SoPerfil>} />
@@ -104,6 +108,12 @@ function SoPerfil({ perfil, children }: { perfil: Perfil | Perfil[]; children: R
       {usuario && aceitos.includes(usuario.perfil) && !travado ? children : <Navigate to="/" replace />}
     </ComLogin>
   );
+}
+
+// Avaliação mensal: quem avalia (engenharia, TST, Suprimentos) e o fornecedor, que vê o resultado e responde o plano de ação.
+function AvaliacaoPorPerfil() {
+  const { usuario } = useSessao();
+  return usuario?.perfil === 'fornecedor' ? <AvaliacaoMensal /> : <AvaliacaoFornecedores />;
 }
 
 function HomologacaoPorPerfil() {

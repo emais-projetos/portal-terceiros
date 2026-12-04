@@ -20,7 +20,10 @@ funcoes_revisadas(nome) as (values
   ('incluir_documento_colaborador'), ('marcar_conversa_lida'), ('mudar_situacao_obra'), ('painel_obra'), ('painel_obras'),
   ('pedir_obra'), ('reenviar_aviso_liberacao'), ('registrar_download'),
   ('registrar_download_medicao'), ('registrar_integracao'), ('remover_colaborador_medicao'), ('resolver_conversa'),
-  ('responder_pedido_obra'), ('validar_alocacao_tst')
+  ('responder_pedido_obra'), ('validar_alocacao_tst'),
+  ('avaliacao_config'), ('salvar_config_avaliacao'), ('publicar_config_avaliacao'), ('ativar_avaliacao'), ('avaliacao_contador'), ('avaliacao_lista'),
+  ('avaliacao_formulario'), ('salvar_avaliacao'), ('avaliacao_painel'), ('avaliacao_historico_fornecedor'), ('reabrir_avaliacao'), ('decidir_fornecedor_critico'),
+  ('avaliacao_meu_resultado'), ('salvar_plano_acao'), ('conferir_plano_acao'), ('processar_avaliacoes')
 ),
 problemas(regra, objeto) as (
   -- 1. Toda tabela precisa de regra de acesso (RLS) ligada.

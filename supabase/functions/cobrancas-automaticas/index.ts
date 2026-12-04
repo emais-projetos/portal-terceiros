@@ -819,6 +819,12 @@ async function liberacoes() {
   } catch (e) {
     console.error("Certid\xF5es vencidas da homologa\xE7\xE3o:", e.message);
   }
+  try {
+    const { error } = await supabase.rpc("processar_avaliacoes");
+    if (error) throw error;
+  } catch (e) {
+    console.error("Avalia\xE7\xE3o mensal de fornecedores:", e.message);
+  }
   if (cfg.pausada) return { ...base, itens: [] };
   const avisos = await avisosDeLiberacao(cfg);
   const convites = await convitesDeAcesso(cfg);

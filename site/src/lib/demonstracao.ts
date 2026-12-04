@@ -4,6 +4,7 @@
 // As tabelas de configuração (tipos de documento, itens da medição, regras, formulário da homologação) são cópias
 // do cadastro real, sem dado de pessoa; empresas, obras e colaboradores são inventados.
 import referencia from './demoReferencia.json';
+import avaliacaoPadrao from './avaliacaoPadrao.json';
 
 export type ModoDemo = 'fornecedor' | 'homologacao' | 'tst' | 'engenharia' | 'suprimentos';
 export const NOMES_DEMO: Record<ModoDemo, string> = {
@@ -455,7 +456,183 @@ const TABELAS: Record<string, (modo: ModoDemo) => Linha[]> = {
   }],
 };
 
+
+// ------------------------------------------------------------------ Avaliação mensal de fornecedores
+
+const AV_ABERTA = mes(-1); // em avaliação, prazo daqui a alguns dias
+const AV_FECHADA = mes(-2); // resultado já visível ao fornecedor
+const avCfg = avaliacaoPadrao as unknown as { blocos: { codigo: string; nome: string; descricao: string; area: string; peso: number; perguntas?: { codigo: string; grupo: string; texto: string; ativa: boolean }[] }[]; escala: unknown[]; faixas: { codigo: string; nome: string; minimo: number; acao: string; exige_plano: boolean; critica: boolean }[]; tolerancia_zero: { bloco: string; itens: unknown[] }; calendario: { reabrir_dias: number } };
+const faixaDe = (m: number | null) => (m === null ? null : avCfg.faixas.find((f) => m >= f.minimo) ?? null);
+type AvLinha = { e: string; o: string; exe: number | null; seg: number | null; doc: number | null; com: number | null };
+const avNotas: Record<string, AvLinha[]> = {
+  [AV_FECHADA]: [
+    { e: E1, o: O1, exe: 6.0, seg: 5.2, doc: 6.7, com: 7.0 },
+    { e: E1, o: O2, exe: 6.4, seg: 6.0, doc: 6.7, com: 7.0 },
+    { e: E2, o: O1, exe: 9.2, seg: 9.0, doc: 10, com: 9.0 },
+    { e: E3, o: O2, exe: 8.8, seg: 8.6, doc: 10, com: 8.0 },
+  ],
+  [AV_ABERTA]: [
+    { e: E1, o: O1, exe: 7.6, seg: null, doc: 6.7, com: 9.0 },
+    { e: E1, o: O2, exe: null, seg: 7.0, doc: 6.7, com: 9.0 },
+    { e: E2, o: O1, exe: 9.4, seg: 9.2, doc: 10, com: 9.0 },
+    { e: E3, o: O2, exe: null, seg: null, doc: 10, com: null },
+  ],
+};
+const notaObra = (l: AvLinha) => {
+  const v: [number | null, number][] = [[l.exe, 45], [l.seg, 30], [l.doc, 15], [l.com, 10]];
+  const ok = v.filter(([n]) => n !== null) as [number, number][];
+  return ok.length ? Math.round((ok.reduce((a, [n, p]) => a + n * p, 0) / ok.reduce((a, [, p]) => a + p, 0)) * 100) / 100 : null;
+};
+const notaMes = (c: string, e: string) => {
+  const l = (avNotas[c] ?? []).filter((x) => x.e === e).map(notaObra).filter((n): n is number => n !== null);
+  return l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 100) / 100 : null;
+};
+const mediaAte = (c: string, e: string) => {
+  const ms = [AV_FECHADA, AV_ABERTA].filter((x) => x <= c);
+  const l = ms.map((x) => notaMes(x, e)).filter((n): n is number => n !== null);
+  return { media: l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 100) / 100 : null, meses: l.length };
+};
+const avCompetencias = () => [AV_ABERTA, AV_FECHADA].map((c) => ({ competencia: c, prazo: c === AV_ABERTA ? dias(6) : dias(-24), aberta: c === AV_ABERTA }));
+const avPontosE1 = [
+  { chave: `execucao:e4:${O1}`, bloco: 'execucao', bloco_nome: 'Execução e qualidade', area: 'engenharia', obra: nomeObra(O1), pergunta: 'Serviços entregues sem retrabalho.', nota: 4, comentario: 'Retrabalho em 2 postes da rua 3 por alinhamento fora do projeto.' },
+  { chave: `seguranca:s1:${O1}`, bloco: 'seguranca', bloco_nome: 'Segurança do trabalho', area: 'tst', obra: nomeObra(O1), pergunta: 'EPIs e uniformes fornecidos e em boas condições de uso.', nota: 0, comentario: 'Dois colaboradores sem cinto de segurança no trabalho em altura.' },
+];
+const areaDe = (b: string) => avCfg.blocos.find((x) => x.codigo === b)?.area ?? 'engenharia';
+function avListaDemo(modo: ModoDemo, args: Record<string, unknown>) {
+  const area = modo === 'tst' ? 'tst' : modo === 'suprimentos' ? 'suprimentos' : 'engenharia';
+  const c = String(args.p_competencia ?? '') || AV_ABERTA;
+  const bloco = avCfg.blocos.find((b) => b.area === area)!;
+  const linhas = avNotas[c] ?? [];
+  const chave = area === 'engenharia' ? 'exe' : area === 'tst' ? 'seg' : 'com';
+  const vistos = area === 'suprimentos' ? [...new Map(linhas.map((l) => [l.e, l])).values()] : linhas;
+  return {
+    area, ativa: true, competencias: avCompetencias(), competencia: c, abertura: c, prazo: c === AV_ABERTA ? dias(6) : dias(-24), aberta: c === AV_ABERTA,
+    itens: vistos.map((l) => {
+      const n = l[chave as 'exe'];
+      const ant = mediaAte(AV_FECHADA, l.e);
+      return {
+        empresa_id: l.e, empresa: empresa(l.e).razao_social, obra_id: area === 'suprimentos' ? null : l.o, obra: area === 'suprimentos' ? null : nomeObra(l.o),
+        bloco: bloco.codigo, bloco_nome: bloco.nome, peso: bloco.peso,
+        situacao: n !== null ? 'enviada' : c === AV_ABERTA ? (l.e === E1 ? 'rascunho' : 'pendente') : 'nao_respondida',
+        editavel: c === AV_ABERTA, ate: c === AV_ABERTA ? dias(6) : dias(-24), nota: n, atualizada_em: quando(-1), enviada_em: n !== null ? quando(-2) : null,
+        iniciada_por: n === null && l.e === E1 ? usuarioDemo(modo).nome : null, enviada_por: n !== null ? usuarioDemo(modo).nome : null,
+        media: c === AV_ABERTA ? ant.media : null, meses_media: c === AV_ABERTA ? ant.meses : 0, faixa: c === AV_ABERTA ? faixaDe(ant.media)?.codigo ?? null : null, tipos: empresa(l.e).tipos,
+      };
+    }),
+  };
+}
+function avFormularioDemo(modo: ModoDemo, args: Record<string, unknown>) {
+  const b = avCfg.blocos.find((x) => x.codigo === String(args.p_bloco)) ?? avCfg.blocos[0];
+  const e = String(args.p_empresa);
+  const ant = mediaAte(AV_FECHADA, e);
+  const resp = e === E1 && b.codigo === 'execucao' ? { e1: { nota: 7 }, e2: { nota: 10 }, e3: { nota: 10 }, e4: { nota: 4, comentario: 'Retrabalho em 1 poste da rua 5.' } } : {};
+  return {
+    competencia: String(args.p_competencia), prazo: dias(6), editavel: String(args.p_competencia) === AV_ABERTA,
+    empresa: empresa(e).razao_social, empresa_id: e, obra: args.p_obra ? nomeObra(String(args.p_obra)) : null, obra_id: args.p_obra ?? null,
+    bloco: { codigo: b.codigo, nome: b.nome, descricao: b.descricao, area: b.area, peso: b.peso },
+    perguntas: (b.perguntas ?? []).filter((p) => p.ativa), escala: avCfg.escala,
+    tolerancia: avCfg.tolerancia_zero.bloco === b.codigo ? avCfg.tolerancia_zero.itens : [],
+    resposta: Object.keys(resp).length ? { situacao: 'rascunho', respostas: resp, tolerancia: [], observacao: null, nota: null, iniciada_por: usuarioDemo(modo).nome, atualizada_por: usuarioDemo(modo).nome, atualizada_em: quando(-1), enviada_por: null, enviada_em: null } : null,
+    contexto: {
+      resultado_anterior: ant.media !== null ? { media: ant.media, meses_media: ant.meses, faixa: faixaDe(ant.media)?.codigo ?? null, faixa_nome: faixaDe(ant.media)?.nome ?? null } : null,
+      nota_anterior: (avNotas[AV_FECHADA].find((l) => l.e === e) ?? null)?.[b.codigo === 'seguranca' ? 'seg' : b.codigo === 'comercial' ? 'com' : 'exe'] ?? null,
+      pendencias_portal: e === E1 ? 1 : 0, ncs_abertas: 0, automatico: null,
+      plano: e === E1 ? { situacao: 'aceito', competencia: AV_FECHADA, enviado_em: quando(-15), melhorias: null, itens: [
+        { chave: avPontosE1[0].chave, o_que: 'Conferência topográfica antes da concretagem de cada base.', responsavel: 'Encarregado de obra', prazo: dias(-5) },
+        { chave: avPontosE1[1].chave, o_que: 'Reciclagem de NR-35 e checagem diária do cinto pelo encarregado.', responsavel: 'Técnico de segurança da empresa', prazo: dias(-10) },
+      ] } : null,
+    },
+  };
+}
+function avRankingDemo(c: string) {
+  return [E2, E3, E1].map((e) => {
+    const linhas = (avNotas[c] ?? []).filter((l) => l.e === e);
+    const m = mediaAte(c, e);
+    const ant = c === AV_ABERTA ? notaMes(AV_FECHADA, e) : null;
+    return {
+      empresa_id: e, empresa: empresa(e).razao_social, tipos: empresa(e).tipos, situacao_fornecedor: 'ativo',
+      obras: linhas.map((l) => ({ obra_id: l.o, obra: nomeObra(l.o), nota: notaObra(l), blocos: { execucao: l.exe, seguranca: l.seg, documental: l.doc, comercial: l.com } })),
+      nota: notaMes(c, e), media: m.media, meses_media: m.meses, faixa: faixaDe(m.media), tolerancia_zero: false,
+      nota_anterior: ant, faixa_anterior: faixaDe(ant)?.codigo ?? null, critico: false, decisao: null,
+      plano: e === E1 && c === AV_FECHADA ? { id: 'd8000000-0000-4000-8000-000000000001', situacao: 'enviado', enviado_em: quando(-3) } : null,
+    };
+  }).sort((a, b) => (b.media ?? -1) - (a.media ?? -1));
+}
+function avPainelDemo(args: Record<string, unknown>) {
+  const c = String(args.p_competencia ?? '') || AV_ABERTA;
+  const aberta = c === AV_ABERTA;
+  return {
+    ativa: true, pode_decidir: true, competencias: avCompetencias(), competencia: c, prazo: aberta ? dias(6) : dias(-24), aberta,
+    blocos: avCfg.blocos.map((b) => ({ codigo: b.codigo, nome: b.nome, area: b.area, peso: b.peso })), faixas: avCfg.faixas, reabrir_dias: avCfg.calendario.reabrir_dias,
+    ranking: avRankingDemo(c), media_anterior: aberta ? 7.6 : null,
+    pendencias: aberta
+      ? [{ area: 'engenharia', respondidas: 2, pendentes: 2, nao_respondidas: 0 }, { area: 'tst', respondidas: 2, pendentes: 2, nao_respondidas: 0 }, { area: 'suprimentos', respondidas: 2, pendentes: 1, nao_respondidas: 0 }]
+      : [{ area: 'engenharia', respondidas: 4, pendentes: 0, nao_respondidas: 0 }, { area: 'tst', respondidas: 4, pendentes: 0, nao_respondidas: 0 }, { area: 'suprimentos', respondidas: 3, pendentes: 0, nao_respondidas: 0 }],
+    nao_respondidas: [],
+    planos: [{
+      id: 'd8000000-0000-4000-8000-000000000001', empresa_id: E1, empresa: empresa(E1).razao_social, competencia: AV_FECHADA, situacao: 'enviado',
+      itens: [{ chave: avPontosE1[0].chave, o_que: 'Conferência topográfica antes da concretagem de cada base.', responsavel: 'Encarregado de obra', prazo: dias(10) },
+              { chave: avPontosE1[1].chave, o_que: 'Reciclagem de NR-35 e checagem diária do cinto pelo encarregado.', responsavel: 'Técnico de segurança da empresa', prazo: dias(7) }],
+      melhorias: null, enviado_em: quando(-3), enviado_por: 'Fornecedor Exemplo', conferido_em: null, motivo_devolucao: null, pontos: avPontosE1,
+    }],
+  };
+}
+function avMeuResultadoDemo() {
+  const c = AV_FECHADA;
+  const m = mediaAte(c, E1);
+  const f = faixaDe(m.media);
+  return {
+    competencias: [c], competencia: c,
+    empresas: [{
+      empresa_id: E1, empresa: empresa(E1).razao_social, nota: notaMes(c, E1), media: m.media, meses_media: m.meses, faixa: f, nota_anterior: null,
+      obras: avNotas[c].filter((l) => l.e === E1).map((l) => ({
+        obra: nomeObra(l.o), nota: notaObra(l),
+        blocos: avCfg.blocos.map((b) => ({ codigo: b.codigo, nome: b.nome, peso: b.peso, area: { engenharia: 'Engenharia da obra', tst: 'Segurança do trabalho', suprimentos: 'Suprimentos', automatico: 'Calculado pelo portal' }[b.area], nota: { execucao: l.exe, seguranca: l.seg, documental: l.doc, comercial: l.com }[b.codigo] ?? null })),
+      })),
+      observacoes: [{ obra: nomeObra(O1), area: 'Segurança do trabalho', texto: 'Reforçar o uso do cinto no trabalho em altura e o DDS antes da frente de poste.' }],
+      pontos: avPontosE1, plano_obrigatorio: !!f?.exige_plano, plano_prazo: dias(6), plano: null,
+    }],
+  };
+}
+function avHistoricoDemo(args: Record<string, unknown>) {
+  const e = String(args.p_empresa);
+  return {
+    empresa: empresa(e).razao_social, situacao_fornecedor: 'ativo',
+    meses: [AV_ABERTA, AV_FECHADA].map((c) => {
+      const m = mediaAte(c, e);
+      return {
+        competencia: c, prazo: c === AV_ABERTA ? dias(6) : dias(-24), nota: notaMes(c, e), media: m.media, meses_media: m.meses, faixa: faixaDe(m.media), tolerancia_zero: false,
+        obras: (avNotas[c] ?? []).filter((l) => l.e === e).map((l) => ({ obra: nomeObra(l.o), nota: notaObra(l), blocos: {} })),
+        respostas: (avNotas[c] ?? []).filter((l) => l.e === e).flatMap((l) => ([['execucao', l.exe], ['seguranca', l.seg]] as [string, number | null][]).filter(([, n]) => n !== null).map(([b, n]) => ({
+          bloco: b, area: areaDe(b), obra: nomeObra(l.o), situacao: 'enviada', nota: n, observacao: null, tolerancia: [],
+          comentarios: e === E1 && c === AV_FECHADA && l.o === O1 ? [b === 'execucao' ? { pergunta: avPontosE1[0].pergunta, nota: 4, comentario: avPontosE1[0].comentario } : { pergunta: avPontosE1[1].pergunta, nota: 0, comentario: avPontosE1[1].comentario }] : null,
+          enviada_por: b === 'execucao' ? 'Engenharia Exemplo' : 'TST Exemplo', enviada_em: quando(c === AV_ABERTA ? -2 : -30),
+        }))),
+        plano: e === E1 && c === AV_FECHADA ? { situacao: 'enviado', itens: [], melhorias: null, enviado_em: quando(-3), conferido_em: null, motivo_devolucao: null } : null,
+        decisao: null,
+      };
+    }),
+  };
+}
+function avConfigDemo() {
+  return {
+    pode_editar: true,
+    situacao: { ativa: true, inicio: AV_FECHADA, ativada_em: quando(-60), ativada_por: 'Suprimentos Exemplo', pausada_em: null, pausada_por: null, ultimo_mes: AV_ABERTA },
+    rascunho: { dados: avCfg, atualizado_em: quando(-60), atualizado_por: 'Suprimentos Exemplo' },
+    vigente: { versao: 1, dados: avCfg, vale_desde: '2000-01-01', publicada_em: quando(-60), publicada_por: null },
+    versoes: [{ versao: 1, vale_desde: '2000-01-01', observacao: 'Versão inicial, a partir do F.29 R02', publicada_em: quando(-60), publicada_por: null }],
+    proxima_vigencia: mes(0),
+  };
+}
+
 const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => unknown> = {
+  avaliacao_contador: (m) => ({ ativa: true, area: m === 'homologacao' ? 'fornecedor' : m, pendentes: m === 'fornecedor' || m === 'homologacao' ? 0 : 2, planos: m === 'suprimentos' || m === 'fornecedor' ? 1 : 0 }),
+  avaliacao_lista: (m, a) => avListaDemo(m, a),
+  avaliacao_formulario: (m, a) => avFormularioDemo(m, a),
+  avaliacao_painel: (_m, a) => avPainelDemo(a),
+  avaliacao_historico_fornecedor: (_m, a) => avHistoricoDemo(a),
+  avaliacao_meu_resultado: () => avMeuResultadoDemo(),
+  avaliacao_config: () => avConfigDemo(),
   painel_obras: (m) => obras.filter((o) => m !== 'fornecedor' || empresa(E1).obras.includes(o.id)).map((o) => ({ id: o.id, nome: o.nome, situacao: 'ativa' })),
   painel_obra: (m, a) => {
     const p = painelObra(String(a.p_obra));
@@ -554,7 +731,7 @@ const RPCS: Record<string, (modo: ModoDemo, args: Record<string, unknown>) => un
 };
 
 // Funções que gravam: no modo demonstração, voltam com a mensagem.
-const GRAVA = /^(enviar|aprovar|devolver|salvar|registrar|criar|dispensar|desfazer|marcar|incluir|remover|cadastrar|homologar|reprovar|pedir|responder|abrir|fechar|concluir|avaliar|assinar|juntar|mudar|corrigir|informar|configurar|validar|resolver|reenviar|gerar|alterar|processar|notificar|reabrir|liberar|encerrar|trocar|atualizar|excluir|apagar|solicitar|aceitar|definir|conferir|combinar|cancelar|bloquear|desligar)_/;
+const GRAVA = /^(enviar|aprovar|devolver|salvar|registrar|criar|dispensar|desfazer|marcar|incluir|remover|cadastrar|homologar|reprovar|pedir|responder|abrir|fechar|concluir|avaliar|assinar|juntar|mudar|corrigir|informar|configurar|validar|resolver|reenviar|gerar|alterar|processar|notificar|reabrir|liberar|encerrar|trocar|atualizar|excluir|apagar|solicitar|aceitar|definir|conferir|combinar|cancelar|bloquear|desligar|publicar|ativar|decidir)_/;
 
 function aplicarFiltros(linhas: Linha[], params: URLSearchParams): Linha[] {
   let r = linhas;

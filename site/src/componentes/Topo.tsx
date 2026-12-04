@@ -8,6 +8,7 @@ import { lerRegras } from '../lib/regras';
 import { contarNcsAbertas } from '../lib/seguranca';
 import { exportacaoPendente } from '../paginas/admin/Exportacao';
 import { lerContadoresSuprimentos, type ContadoresSuprimentos } from '../lib/homologacao';
+import { lerContador, type Contador } from '../lib/avaliacao';
 
 // Menu lateral fixo: fica parado ao rolar, pode ser recolhido (só ícones) e, no celular, abre por cima da tela.
 
@@ -97,6 +98,13 @@ const ICONES: Record<string, ReactNode> = {
   abrir: <path d="m13 17 5-5-5-5M6 17l5-5-5-5" />,
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
   fechar: <path d="M6 6l12 12M18 6 6 18" />,
+  avaliacao: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 3h6v3H9zM12 10.2l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" />
+    </>
+  ),
+  ranking: <path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20" />,
   olho: (
     <>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
@@ -133,6 +141,7 @@ type ExtrasMenu = {
   master?: boolean;
   exige?: { colaboradores: boolean; mensal: boolean };
   notificacoes?: number | null;
+  avaliacao?: Contador | null;
 };
 
 // Notificações vem primeiro no menu de todos os perfis (menos o fornecedor que ainda está só na homologação).
@@ -196,6 +205,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
           { to: '/colaboradores?situacao=tst', rotulo: 'Para validar', icone: 'analise', contador: naFila, ativo: (c, b) => c === '/colaboradores' && paraValidar(c, b) },
           { to: '/integracoes', rotulo: 'Integração', icone: 'integracao' },
           { to: '/colaboradores', rotulo: 'Colaboradores', icone: 'colaboradores', ativo: (c, b) => c === '/colaboradores' && !paraValidar(c, b) },
+          ...(extras.avaliacao?.ativa ? [{ to: '/avaliacao', rotulo: 'Avaliação de fornecedores', icone: 'avaliacao', contador: extras.avaliacao.pendentes || null }] : []),
         ],
       },
     ];
@@ -206,6 +216,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         itens: [
           { to: '/', rotulo: 'Painel da obra', icone: 'painel', end: true },
           { to: '/seguranca', rotulo: 'Segurança da obra', icone: 'seguranca' },
+          ...(extras.avaliacao?.ativa ? [{ to: '/avaliacao', rotulo: 'Avaliação de fornecedores', icone: 'avaliacao', contador: extras.avaliacao.pendentes || null }] : []),
         ],
       },
     ];
@@ -216,15 +227,13 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         titulo: 'Suprimentos',
         itens: [
           { to: '/', rotulo: 'Situação das obras', icone: 'obras', end: true },
+          { to: '/painel-suprimentos', rotulo: 'Painel do Suprimentos', icone: 'ranking', contador: extras.avaliacao?.planos || null },
+          ...(extras.avaliacao?.ativa ? [{ to: '/avaliacao', rotulo: 'Avaliação de fornecedores', icone: 'avaliacao', contador: extras.avaliacao.pendentes || null }] : []),
           {
             to: '/homologacao',
             rotulo: 'Homologação',
             icone: 'homologacao',
             contador: sup?.homologacao || null,
-            filhos: [
-              { to: '/homologacao', rotulo: 'Análise e parecer', ativo: (c) => c === '/homologacao', contador: sup?.homologacao || null },
-              { to: '/homologacao/funil', rotulo: 'Funil', ativo: (c) => c === '/homologacao/funil' },
-            ],
           },
           {
             to: '/fornecedores',
@@ -249,6 +258,7 @@ function gruposPorPerfil(perfil: Perfil | undefined, naFila: number | null, _cob
         itens: [
           { to: '/', rotulo: 'Obras', icone: 'obras', end: true },
           { to: '/pendencias', rotulo: 'O que falta', icone: 'pendencias' },
+          ...(extras.avaliacao?.ativa && extras.exige?.colaboradores !== false ? [{ to: '/avaliacao', rotulo: 'Avaliação mensal', icone: 'avaliacao', contador: extras.avaliacao.planos || null }] : []),
           ...(extras.exige?.colaboradores === false ? [] : [{ to: '/meus-colaboradores', rotulo: 'Colaboradores', icone: 'colaboradores' }]),
           { to: '/documentos-empresa', rotulo: 'Documentos da empresa', icone: 'documentos' },
           ...(extras.exige?.mensal === false ? [] : [{ to: '/medicao', rotulo: 'Mensal trabalhista', icone: 'medicao' }]),
@@ -349,6 +359,16 @@ export function Topo() {
     return () => window.clearInterval(t);
   }, [usuario, pathname]);
 
+  // Avaliação mensal de fornecedores: pendências de quem avalia, planos para conferir e plano pendente do fornecedor.
+  const [avaliacao, setAvaliacao] = useState<Contador | null>(null);
+  useEffect(() => {
+    if (!usuario || usuario.perfil === 'admin' || (usuario.perfil === 'fornecedor' && homologacao === 'fechado')) return;
+    const contar = () => lerContador().then(setAvaliacao).catch(() => undefined);
+    contar();
+    window.addEventListener('notificacoes-mudaram', contar);
+    return () => window.removeEventListener('notificacoes-mudaram', contar);
+  }, [usuario, homologacao, pathname]);
+
   // Prazos da medição usados nas telas (Acessos > Regras).
   useEffect(() => {
     if (usuario) lerRegras().catch(() => undefined);
@@ -383,7 +403,7 @@ export function Topo() {
     }
   }
 
-  const grupos = gruposDoMenu(usuario?.perfil, naFila, null, atendimento, ncs, exportar, { homologacao, sup, master, exige, notificacoes });
+  const grupos = gruposDoMenu(usuario?.perfil, naFila, null, atendimento, ncs, exportar, { homologacao, sup, master, exige, notificacoes, avaliacao });
   const estaAtivo = (i: Item) => (i.ativo ? i.ativo(pathname, search) : undefined);
 
   return (
