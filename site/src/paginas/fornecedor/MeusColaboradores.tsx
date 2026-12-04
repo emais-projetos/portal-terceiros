@@ -7,7 +7,7 @@ import { EnvioDocumento, type PedidoDeEnvio } from '../../componentes/EnvioDocum
 import { mensagemDeErro } from '../../lib/supabase';
 import { cpfValido, data, erroDatasColaborador, formatarCpf, hojeIso, ordemSituacao, rotuloStatus, soDigitos } from '../../lib/formato';
 import {
-  alocarEmObra, corrigirColaborador, criarColaborador, desligarColaborador, enviarParaAnalise, incluirDocumentoColaborador, lerFuncoes,
+  alocarEmObra, corrigirColaborador, criarColaborador, desligarColaborador, incluirDocumentoColaborador, lerFuncoes,
   lerTiposIncluiveis, salvarDatasColaborador, type MeuColaborador, type MinhaEmpresa,
 } from '../../lib/fornecedor';
 import { documentosDoColaborador, nomeDoDocumento, podeEnviarParaAnalise, travasDaAlocacao, useFornecedor } from '../../lib/useFornecedor';
@@ -515,21 +515,11 @@ function DetalheColaborador({
                       <span>
                         <strong>{a.obra}</strong> <span className={`selo selo-${a.status}`}>{rotuloStatus[a.status]}</span>
                         {podeEnviarParaAnalise(a) && travas.length > 0 && (
-                          <small className="sub">Para ir para a análise da Emais, falta: {travas.map((t) => nomeDoDocumento(t, dados.incluidos)).join(', ')}</small>
+                          <small className="sub">Falta enviar: {travas.map((t) => nomeDoDocumento(t, dados.incluidos)).join(', ')}. Com tudo enviado, ele vai sozinho para a análise da Emais.</small>
                         )}
                         {a.status === 'em_analise' && <small className="sub">A Emais está conferindo os documentos.</small>}
                         {a.status === 'aprovado_admin' && <small className="sub">Aprovado pela Emais, aguardando a segurança do trabalho da obra.</small>}
                       </span>
-                      {podeEnviarParaAnalise(a) && (a.status === 'pendente_fornecedor' || travas.length === 0) && (
-                        <button
-                          type="button"
-                          className="botao botao-pequeno"
-                          disabled={travas.length > 0 || !!ocupado || colaborador.bloqueado}
-                          onClick={() => agir(a.alocacao_id, () => enviarParaAnalise(a.alocacao_id), `${colaborador.nome} enviado para análise em ${a.obra}. Situação: Em análise.`)}
-                        >
-                          {ocupado === a.alocacao_id ? 'Enviando' : 'Enviar para análise'}
-                        </button>
-                      )}
                     </li>
                   );
                 })}

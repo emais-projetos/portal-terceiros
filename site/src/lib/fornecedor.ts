@@ -223,11 +223,6 @@ export async function cadastrarSubcontratada(dados: { principal: string; cnpj: s
   return data as string;
 }
 
-export async function enviarParaAnalise(alocacaoId: string) {
-  const { error } = await supabase.rpc('enviar_para_analise', { p_alocacao: alocacaoId });
-  if (error) throw error;
-}
-
 // ---------------------------------------------------------------- Pendências
 
 export type PendenciaFornecedor = {

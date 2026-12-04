@@ -8,8 +8,8 @@ import type { Cor } from '../../lib/farois';
 import { EnvioDocumento, type PedidoDeEnvio } from '../../componentes/EnvioDocumento';
 import { mensagemDeErro } from '../../lib/supabase';
 import { data, diasAte, rotuloSituacao, rotuloStatus } from '../../lib/formato';
-import { enviarParaAnalise, lerDocumentosDaEmpresa, lerUltimaAnalise, precisaAcao, type DocumentoEmpresa, type PendenciaFornecedor, type UltimaAnalise } from '../../lib/fornecedor';
-import { documentosDoColaborador, nomeDoDocumento, podeEnviarParaAnalise, travasDaAlocacao, useFornecedor } from '../../lib/useFornecedor';
+import { lerDocumentosDaEmpresa, lerUltimaAnalise, precisaAcao, type DocumentoEmpresa, type PendenciaFornecedor, type UltimaAnalise } from '../../lib/fornecedor';
+import { documentosDoColaborador, nomeDoDocumento, travasDaAlocacao, useFornecedor } from '../../lib/useFornecedor';
 
 // Ordem do que pedir primeiro: devolvido e vencido travam e já foram cobrados; depois o que nunca foi enviado.
 const prioridade: Record<string, number> = { devolvido: 0, vencido: 1, nao_enviado: 2, a_vencer: 3 };
@@ -19,7 +19,6 @@ export function OQueFalta() {
   const [docsEmpresa, setDocsEmpresa] = useState<Map<string, DocumentoEmpresa[]>>(new Map());
   const [pedido, setPedido] = useState<PedidoDeEnvio | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-  const [enviandoAnalise, setEnviandoAnalise] = useState<string | null>(null);
   const [aberta, setAberta] = useState<string | null>(null);
   const [ultima, setUltima] = useState<UltimaAnalise | null>(null);
   useEffect(() => {
@@ -33,14 +32,6 @@ export function OQueFalta() {
       .then((pares) => setDocsEmpresa(new Map(pares)))
       .catch((e) => setErro(mensagemDeErro(e)));
   }, [dados, setErro]);
-
-  const prontos = useMemo(
-    () =>
-      (dados?.alocacoes ?? [])
-        .filter((a) => podeEnviarParaAnalise(a) && travasDaAlocacao(pendenciasPorAlocacao.get(a.alocacao_id)).length === 0)
-        .sort((a, b) => a.colaborador.localeCompare(b.colaborador, 'pt-BR')),
-    [dados, pendenciasPorAlocacao],
-  );
 
   // Liberados com pendência a pedido da engenharia: prazo para regularizar.
   const comPrazo = useMemo(
@@ -81,25 +72,6 @@ export function OQueFalta() {
   const totalItens =
     porColaborador.reduce((s, g) => s + g.itens.length, 0) + pendentesEmpresa.reduce((s, g) => s + g.docs.length, 0) + rescisao.reduce((s, g) => s + g.itens.length, 0);
 
-  async function mandarParaAnalise(ids: string[]) {
-    setErro(null);
-    setOk(null);
-    let enviados = 0;
-    for (const id of ids) {
-      setEnviandoAnalise(id);
-      try {
-        await enviarParaAnalise(id);
-        enviados += 1;
-      } catch (e) {
-        setErro(mensagemDeErro(e as Error));
-        break;
-      }
-    }
-    setEnviandoAnalise(null);
-    if (enviados > 0) setOk(enviados === 1 ? 'Colaborador enviado para análise da Emais.' : `${enviados} colaboradores enviados para análise da Emais.`);
-    await recarregar();
-  }
-
   function pedirEnvio(p: Pick<PendenciaFornecedor, 'tipo_codigo' | 'colaborador_id' | 'empresa_id' | 'situacao' | 'motivo_devolucao' | 'documento'>) {
     const tipo = dados?.tipos.get(p.tipo_codigo);
     const colab = colaboradorPorId.get(p.colaborador_id);
@@ -119,9 +91,9 @@ export function OQueFalta() {
       titulo="O que falta"
       apoio={
         dados
-          ? totalItens === 0 && prontos.length === 0 && comPrazo.length === 0
+          ? totalItens === 0 && comPrazo.length === 0
             ? 'Nada pendente. Quando algum documento estiver perto de vencer, ele aparece aqui.'
-            : 'Documentos para enviar ou renovar, e colaboradores prontos para a análise da Emais.'
+            : 'Documentos para enviar, renovar ou corrigir. Com tudo enviado, o colaborador vai sozinho para a análise da Emais.'
           : undefined
       }
     >
@@ -171,33 +143,6 @@ export function OQueFalta() {
                 </li>
               );
             })}
-          </ul>
-        </section>
-      )}
-
-      {prontos.length > 0 && (
-        <section className="bloco bloco-destaque">
-          <div className="barra-lista">
-            <h2 className="bloco-titulo">Prontos para enviar à análise</h2>
-            {prontos.length > 1 && (
-              <button type="button" className="botao botao-pequeno" disabled={!!enviandoAnalise} onClick={() => mandarParaAnalise(prontos.map((a) => a.alocacao_id))}>
-                Enviar todos ({prontos.length})
-              </button>
-            )}
-          </div>
-          <p className="dica">Os documentos obrigatórios destes colaboradores já foram enviados. Envie para a Emais conferir e liberar.</p>
-          <ul className="lista-simples">
-            {prontos.map((a) => (
-              <li key={a.alocacao_id}>
-                <span>
-                  <strong>{a.colaborador}</strong>
-                  <small className="sub">{a.obra}, {rotuloStatus[a.status].toLowerCase()}</small>
-                </span>
-                <button type="button" className="botao botao-pequeno" disabled={!!enviandoAnalise} onClick={() => mandarParaAnalise([a.alocacao_id])}>
-                  {enviandoAnalise === a.alocacao_id ? 'Enviando' : 'Enviar para análise'}
-                </button>
-              </li>
-            ))}
           </ul>
         </section>
       )}
