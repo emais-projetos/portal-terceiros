@@ -255,7 +255,7 @@ function FormularioBloco({ mes, empresa, obra, bloco, aoVoltar }: { mes: string;
       acoes={
         editavel ? (
           <>
-            <button type="button" className="botao botao-secundario" disabled={ocupado} onClick={() => gravar(false)}>Salvar rascunho</button>
+            {f.resposta?.situacao !== 'enviada' && <button type="button" className="botao botao-secundario" disabled={ocupado} onClick={() => gravar(false)}>Salvar rascunho</button>}
             <button type="button" className="botao" disabled={ocupado} onClick={() => gravar(true)}>{f.resposta?.situacao === 'enviada' ? 'Enviar de novo' : 'Enviar avaliação'}</button>
           </>
         ) : undefined
@@ -387,7 +387,7 @@ function FormularioBloco({ mes, empresa, obra, bloco, aoVoltar }: { mes: string;
         </p>
         {editavel && (
           <div className="em-linha">
-            <button type="button" className="botao botao-secundario" disabled={ocupado} onClick={() => gravar(false)}>Salvar rascunho</button>
+            {f.resposta?.situacao !== 'enviada' && <button type="button" className="botao botao-secundario" disabled={ocupado} onClick={() => gravar(false)}>Salvar rascunho</button>}
             <button type="button" className="botao" disabled={ocupado} onClick={() => gravar(true)}>{f.resposta?.situacao === 'enviada' ? 'Enviar de novo' : 'Enviar avaliação'}</button>
           </div>
         )}

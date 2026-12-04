@@ -922,6 +922,10 @@ begin
   if length(coalesce(v_obs, '')) > 2000 then raise exception 'A observação pode ter até 2000 letras'; end if;
 
   v_final := case when p_enviar then app.aval_nota_bloco(v_resp, v_tol) end;
+  if not p_enviar and exists (select 1 from public.aval_respostas x where x.competencia = p_competencia and x.empresa_id = p_empresa
+                                and x.obra_id is not distinct from v_obra and x.bloco = p_bloco and x.situacao = 'enviada') then
+    raise exception 'Esta avaliação já foi enviada. Para mudar, use Enviar de novo';
+  end if;
 
   insert into public.aval_respostas as x (competencia, empresa_id, obra_id, bloco, area, situacao, respostas, tolerancia, observacao, nota,
                                           iniciada_por, atualizada_por, atualizada_em, enviada_por, enviada_em)
